@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업비트 거래량 분석</title>
+<meta name="claude:search" content="업비트 원화 마켓 모든 코인의 일별 거래량과 시세 변동을 실시간으로 불러와 분석하는 개인용 웹 도구. 거래량이 평소보다 몇 배 늘었는지로 코인을 정렬·필터하고, 코인별 일별 차트와 과거 통계, 관심 코인 메모를 관리한다. 코인마다 날짜별 거래대금을 억 원 단위 숫자, 전날 대비 증감 금액과 증감률, 가격 변동률, 정렬 기준별 순위와 순위 변동으로 보여 준다. 코인을 누르면 거래소처럼 캔들 차트(일·주·월봉, 이동평균, 거래대금)를 보여 준다. 첫 화면은 거래량 중심 점수로 고른 오늘의 후보 카드와 후보 성적표다. 해외 거래소 비트코인 선물의 롱·숏 비율, 청산 물량, 미결제약정, 펀딩비 탭도 있다. 시장 뉴스와 업비트 경보를 모아 코인마다 별 1~3개로 중요도를 표시한다. 코인 스크리너, 거래량 급증 탐지기.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#ffffff,#0c3242);--ink:light-dark(#06222e,#e6f4f9);--mute:light-dark(#4f6a75,#8fb0bd);--line:light-dark(#c4dde6,#1d4a5c);--acc:#ff2e7e;--up:light-dark(#d7263d,#ff5c6e);--dn:light-dark(#1f63d6,#5aa0ff);--soft:light-dark(#eef8fb,#0a2a38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 6px}
+h2{font-size:22px;margin:0 0 4px}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:auto}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.sub{color:var(--mute);margin:0}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input[type=number],input[type=search],textarea{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:12px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:20px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:16px;padding:18px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fig{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end}
+.fig b{display:block;font:700 clamp(26px,3.4vw,38px)/1.1 "Space Grotesk",sans-serif}
+.fig span{color:var(--mute);font-size:14px}
+.fig.hot b{color:var(--acc)}
+.bars{display:grid;gap:6px;margin-top:10px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px;cursor:pointer;border:0;background:none;padding:2px 0;min-height:30px;text-align:left}
+.bar .t{height:20px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:4px}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .v{text-align:right;font-family:"Space Grotesk";font-weight:700}
+nav{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-shadow:inset 0 -2px var(--line);margin-bottom:16px}
+nav a{flex:none;padding:12px 11px;color:var(--mute);text-decoration:none;font-weight:700;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--acc)}
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:12px}
+.filters label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+.filters input[type=number]{width:7.5em}
+.chk{display:flex!important;align-items:center;gap:6px;min-height:44px;font-size:15px!important;color:var(--ink)!important}
+.chk input{width:20px;height:20px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.presets button{min-height:38px;font-size:14px;border-radius:20px}
+.presets button.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:500;cursor:pointer;user-select:none;position:relative}
+th[data-k]:hover{color:var(--ink)}
+th.s::after{content:" ▼";color:var(--acc)}th.s.asc::after{content:" ▲"}
+td:nth-child(2),th:nth-child(2){text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.mul{font-family:"Space Grotesk";font-weight:700}
+.mul.h{color:var(--acc)}
+.star{border:0;background:none;min-height:36px;padding:0 6px;font-size:20px;color:var(--mute)}
+.star.on{color:var(--acc)}
+.tag{font-size:12px;padding:1px 6px;border-radius:6px;background:var(--soft);color:var(--mute);margin-left:6px}
+.tag.w{background:#fde68a;color:#6b4e00}
+.yu{display:inline-block;font:700 11px/16px "Noto Sans KR",sans-serif;width:16px;text-align:center;border-radius:3px;background:#f2994a;color:#fff;margin:0 3px;vertical-align:2px}
+.endb{display:inline-block;font:700 11px/16px "Noto Sans KR",sans-serif;padding:0 4px;border-radius:3px;background:var(--dn);color:#fff;margin:0 3px;vertical-align:2px;white-space:nowrap}
+.lv-h,.lv{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto 5.2em;gap:8px;align-items:center}
+.lv-h{font-size:12px;color:var(--mute);padding:6px 10px}.lv-h span:nth-child(n+3){text-align:right}
+#lvList{background:var(--card);border-radius:14px;overflow:hidden}
+.lv{padding:9px 10px;border-top:1px solid var(--line);cursor:pointer}.lv:first-child{border-top:0}
+.lv .rk{text-align:center;font:700 16px "Space Grotesk",sans-serif;line-height:1.1}.lv .rk small{display:block;font-size:11px;font-weight:600}
+.lv .nm b{font-size:15px}.lv .nm small{display:block;color:var(--mute);font-size:11.5px}
+.lv .px{text-align:right;line-height:1.25}.lv .px b{display:block;font:700 15px "Space Grotesk","Noto Sans KR",sans-serif;border:1px solid transparent;border-radius:4px;padding:0 3px}
+.lv .px b.fu{border-color:var(--up)}.lv .px b.fd{border-color:var(--dn)}
+.lv .vv{text-align:right;font:600 14px "Space Grotesk","Noto Sans KR",sans-serif}
+.lv .up,.lv-up{color:var(--up)}.lv .dn,.lv-dn{color:var(--dn)}
+.sym{color:var(--mute);font-size:13px;margin-left:4px}
+.more{margin-top:10px}
+.note{color:var(--mute);font-size:14px}
+dialog{border:0;border-radius:18px;padding:0;width:min(940px,96vw);max-height:92vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+.dh{display:flex;justify-content:space-between;gap:10px;align-items:start;padding:18px 18px 0}
+.db{padding:18px;display:grid;gap:16px}
+.kv{display:flex;flex-wrap:wrap;gap:10px 24px}
+.kv div span{display:block;font-size:13px;color:var(--mute)}
+.kv div b{font:700 20px "Space Grotesk",sans-serif}
+#chart{width:100%;height:min(460px,62vh);min-height:340px;position:relative}
+@media(max-width:600px){dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}.db{padding:12px 10px}.dh{padding:12px 10px 0}}
+.maleg{display:flex;flex-wrap:wrap;gap:4px 10px;font:12px "Space Grotesk","Noto Sans KR",sans-serif;margin-bottom:2px}
+.maleg button{min-height:28px;padding:0 8px;border-radius:14px;font:inherit;border:1px solid var(--line);background:var(--card)}
+.maleg button.off{opacity:.4;text-decoration:line-through}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:38px;padding:0 16px;background:var(--card)}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:700}
+.lcleg{font-size:13px;display:flex;flex-wrap:wrap;gap:2px 12px;margin:8px 0 4px;font-family:"Space Grotesk","Noto Sans KR",sans-serif}
+.lcleg span{color:var(--mute)}
+.legend{font-size:13px;color:var(--mute)}
+textarea{width:100%;min-height:70px;resize:vertical}
+.rules td:first-child,.rules th:first-child{text-align:left}
+.rb{display:inline-block;height:10px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.empty{padding:28px;text-align:center;color:var(--mute);background:var(--card);border-radius:12px}
+.err{background:#ffe1e6;color:#7a0019;padding:10px 14px;border-radius:10px;margin-top:10px}
+footer{color:var(--mute);font-size:13px}
+.hm{display:grid;gap:2px;background:var(--card);border-radius:14px;padding:10px 10px 6px}
+.hr{display:grid;grid-template-columns:6.2em minmax(0,1fr) 4.2em;gap:8px;align-items:center;min-height:40px;border:0;background:none;padding:2px 0;text-align:left;cursor:pointer;width:100%;color:inherit;font-size:14px}
+.hr:hover{background:var(--soft)}
+.hr .nm{line-height:1.2;overflow:hidden}.hr .nm b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hr .nm small{color:var(--mute);font-size:12px}
+.cells{display:grid;gap:2px;height:28px}
+.cells i{border-radius:3px;background:var(--soft)}
+.cells i.now{outline:2px dashed var(--ink);outline-offset:-2px}
+.hr .lv{text-align:right;font:700 14px "Space Grotesk",sans-serif}
+.hx{display:grid;grid-template-columns:6.2em minmax(0,1fr) 4.2em;gap:8px;font-size:12px;color:var(--mute);padding-bottom:4px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.hx .d{display:flex;justify-content:space-between}
+.lg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:8px 0 12px;flex-wrap:wrap}
+.lg .g{width:150px;height:12px;border-radius:3px}
+.dstrip{display:grid;gap:4px;grid-auto-flow:column;grid-auto-columns:76px;overflow-x:auto;padding-bottom:4px}
+.dstrip div{font-size:12px;text-align:center;border-radius:6px;padding:6px 4px;min-width:64px;background:var(--card)}
+.dstrip div b{display:block;font:700 12px "Space Grotesk",sans-serif}
+.dt{font-size:14px}
+.dt th,.dt td{padding:7px 8px;text-align:right;vertical-align:top}
+.dt th:first-child,.dt td:first-child{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;box-shadow:1px 0 0 var(--line)}
+.dt td:first-child{max-width:7.5em;white-space:normal}
+.dt td:first-child b{display:block;font-weight:500;line-height:1.25;overflow-wrap:anywhere;word-break:break-all}
+.dt td:first-child small{display:block;color:var(--mute);font-size:12px}
+.dt td:first-child .stars{display:block}
+.dt td b.v{display:block;font:700 15px "Space Grotesk","Noto Sans KR",sans-serif}
+.dt td small.c{display:block;font-size:12px}
+.dt td small.p{display:block;font-size:12px;color:var(--mute);margin-top:2px;padding-top:2px;border-top:1px dotted var(--line)}
+.dt th.nw,.dt td.nw{background:var(--soft)}
+.dt tr{cursor:pointer}
+.dt th[data-col]{cursor:pointer;text-decoration:underline dotted}
+.dt th.sel{color:var(--acc);font-weight:700}
+.dt td.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.dt .rk{display:block;margin-top:4px;font-size:13px;white-space:nowrap}
+.dt .rk b{display:inline;font:700 14px "Space Grotesk","Noto Sans KR",sans-serif}
+.dt .rk small{font-size:11px;color:var(--mute)}
+.stars{color:#d98a00;letter-spacing:1px;font-size:13px;white-space:nowrap}
+.stars.호재{color:var(--up)}.stars.악재{color:var(--dn)}
+.stars i{font-style:normal;color:var(--line)}
+.nw-list{display:grid;gap:12px}
+.nc{background:var(--card);border-radius:14px;padding:14px 16px}
+.nc h3{font-size:17px;margin:4px 0 6px;line-height:1.35}
+.nc p{margin:0 0 8px;font-size:15px}
+.nc .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--mute)}
+.nc .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.chip{min-height:34px;padding:0 10px;border-radius:17px;font-size:13px;border:1px solid var(--line);background:var(--soft)}
+.tone{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--soft)}
+.tone.호재{color:var(--up)}.tone.악재{color:var(--dn)}.tone.주의{background:#fde68a;color:#6b4e00}
+.nc a{color:var(--ink);font-size:14px}
+.dnews{display:grid;gap:8px}
+.dnews .nc{padding:10px 12px}
+.fg{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.fc{background:var(--card);border-radius:14px;padding:14px 16px}
+.fc h3{font-size:16px;margin:0 0 8px}
+.fc .big{font:700 26px/1.1 "Space Grotesk","Noto Sans KR",sans-serif}
+.split{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:8px 0 4px;font:700 14px "Space Grotesk",sans-serif;color:#fff}
+.split div{display:flex;align-items:center;padding:0 10px;white-space:nowrap}
+.split .l{background:#c84a31}.split .s{background:#1261c4;justify-content:flex-end}
+.fc .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.fc .sub{margin-top:10px;font-size:13px;color:var(--mute)}
+.fc svg{width:100%;height:130px;display:block;margin-top:6px}
+.sum{background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 18px;margin-bottom:12px}
+.sum h3{margin:0 0 6px;font-size:16px}.sum ul{margin:0;padding-left:18px}.sum li{margin:3px 0}
+.biglist{font-size:14px;margin:8px 0 0;padding:0;list-style:none}.biglist li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dotted var(--line)}
+.f4{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+@media(max-width:700px){.f4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.f4 .fig{padding:12px}.f4 .fig b{font-size:24px}
+.mood{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;margin-bottom:16px;font-size:15px}
+.mood b{font-weight:700}.mood .up{color:#ff8a7a}.mood .dn{color:#8fb8ff}
+.pk-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.pk{background:var(--card);border-radius:14px;padding:14px 16px;cursor:pointer}
+.pk:hover{outline:2px solid var(--line)}
+.pk-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pk-h .n{font:700 22px "Space Grotesk",sans-serif;color:var(--mute);min-width:1.4em}
+.pk-h b{font-size:18px}
+.pk-h .sc{margin-left:auto;font:700 18px "Space Grotesk",sans-serif;color:var(--acc)}
+.pk-bar{height:6px;background:var(--soft);border-radius:3px;margin:8px 0;overflow:hidden}.pk-bar i{display:block;height:100%;background:var(--acc)}
+.pk-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
+.pk-k div{background:var(--soft);border-radius:8px;padding:6px 2px}
+.pk-5{margin-top:6px}.pk-5h{font-size:12px;color:var(--mute);margin-bottom:3px}.pk-5h b{color:var(--ink,inherit)}
+.pk-5g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;text-align:center}
+.pk-5g div{border:1px solid var(--line,#e5e5e5);border-radius:7px;padding:4px 1px;line-height:1.25}
+.pk-5g em{display:block;font-style:normal;font-size:10px;color:var(--mute)}.pk-5g b{display:block;font-size:12.5px}.pk-5g span{font-size:11px}
+.pk-k b{display:block;font:700 15px "Space Grotesk","Noto Sans KR",sans-serif}.pk-k>div>span{font-size:11px;color:var(--mute)}
+.pk p{margin:8px 0 0;font-size:14px}.pk .cau{color:#b45309}
+.pk-mv{font-size:13px;font-weight:700}.pk-mv.new{color:#fff;background:var(--acc);border-radius:6px;padding:1px 6px;font-size:12px}
+.pk-since{font-size:13px;margin-top:6px}
+.stg{border:2px solid #f04452;background:light-dark(#fff5f5,#3a1218)}.stg-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px}.stg-h h3{margin:0;font-size:17px;color:var(--up)}.stg-h span{font-size:12px;color:var(--mute)}
+.stg-i{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid light-dark(#f6d0d4,#5a2028);cursor:pointer}.stg-i.sure{background:light-dark(#ffe3e6,#4a1820);border-radius:10px;padding:10px 8px}
+.tnd{border:2px solid var(--dn)}.tnd .stg-h h3{color:var(--dn)}.tnd .stg-i{border-top:1px solid var(--line)}.stg-p b.tg{color:var(--dn)}
+.ex-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ex-c{display:inline-flex;align-items:center;gap:4px;min-height:0;padding:4px 4px 4px 10px;cursor:default}.ex-c small{color:var(--mute);font-size:11px}
+.ex-c button{border:0;background:var(--soft);color:var(--ink);border-radius:50%;width:24px;height:24px;font-size:15px;line-height:1;cursor:pointer}
+.ex-add{display:flex;gap:6px;margin:6px 0}.ex-add select{flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}.ex-rs{margin-top:4px;font-size:12px}
+details.fold>summary{font-weight:700;font-size:16px;cursor:pointer}details.fold{margin-bottom:10px}
+.tcs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:4px 0 8px}.tc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;min-width:0}
+.tc b{font-size:12px;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.tc .tg{font-weight:800;font-size:15px;color:var(--dn)}.tc small{font-size:11px}.tc small.up{color:var(--up)}.tc small.dn{color:var(--dn)}
+.tc.on{border:2px solid var(--dn);background:var(--soft)}.tdet{border-top:1px solid var(--line);padding-top:8px;margin-bottom:6px}
+.ci-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}.ci-chips .chip{white-space:nowrap;flex:0 0 auto;width:auto;min-width:0;padding:6px 12px}.ci-chips .chip.on{background:var(--ink);color:var(--bg)}.ci-chips small{opacity:.7}
+.ci-h{margin:18px 0 6px}.ci-h small{font-weight:400;color:var(--mute);font-size:12px}.ci-t td{vertical-align:top}.ci-t small{color:var(--mute);font-size:11px;font-weight:400}.ci-r{cursor:pointer}.ci-r.on td{background:var(--soft)}.ci-t td.up{color:var(--up)}.ci-t td.dn{color:var(--dn)}
+.ci-d td{text-align:left;background:var(--soft);white-space:normal}.ci-g{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;margin:4px 0 8px}.ci-g b{display:block;font-size:16px}.ci-g span{display:block;font-size:11px;color:var(--mute);white-space:normal;line-height:1.35}.ci-g b.up{color:var(--up)}.ci-g b.dn{color:var(--dn)}
+.ms-box{border:2px solid var(--acc)}.ms-h{margin:12px 0 4px;font-size:14px}.ms-tag{font-size:12px;font-weight:700;white-space:nowrap;border-radius:8px;padding:2px 8px;height:fit-content}.ms-tag.ok{background:light-dark(#fbe1e4,#3f1d25);color:var(--up)}.ms-tag.no{background:var(--soft);color:var(--mute)}
+.ck-v{background:var(--card);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}.ck-v small{color:var(--mute)}
+.ck-tl>div{display:grid;grid-template-columns:48px 1fr;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.ck-tl span{color:var(--ink)}
+.figb{border:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.figb u{text-decoration:none;color:var(--acc);font-weight:700;font-size:12px;white-space:nowrap}.figb.on{outline:2px solid var(--acc)}
+#figList{margin:8px 0 12px}.fl-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:6px}.fl-h small{color:var(--mute);font-weight:400;font-size:12px}
+.fl-x{border:0;background:none;color:var(--mute);cursor:pointer;white-space:nowrap}.fl-l{max-height:420px;overflow:auto}
+.fl{display:grid;grid-template-columns:26px 1fr auto auto;gap:8px;align-items:center;padding:8px 2px;border-top:1px solid rgba(128,128,128,.18);cursor:pointer;font-size:14px}.fl-n{color:var(--mute);font-size:12px}.fl small{color:var(--mute);font-size:12px;text-align:right}
+.btn{display:inline-block;background:var(--acc);color:#fff;font-weight:700;padding:10px 16px;border-radius:12px;text-decoration:none}
+.nf-t{border:0;background:none;color:var(--acc);font-weight:700;font-size:12px;padding:0 2px;cursor:pointer}
+.gloss{margin:8px 0}.gloss summary{font-weight:700;cursor:pointer}.gloss ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.55}.gloss li{margin:3px 0}
+.stg-sub{margin:12px 0 4px;font-weight:700;color:var(--up)}.stg-sub span{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.stg-n{font-weight:700;font-size:16px}.stg-n em{font-style:normal;font-size:11px;color:#fff;background:#d22030;border-radius:6px;padding:2px 6px;margin-left:4px}
+.stg-p,.stg-c{text-align:right}.stg-p b{font-size:17px;color:var(--up)}.stg-p span,.stg-c span{display:block;font-size:11px;color:var(--mute)}.stg-c b.up{color:var(--up)}.stg-c b.dn{color:var(--dn)}
+.past-h{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 8px}.past-h h3{margin:0;font-size:16px}.past-h span{font-size:12px;color:var(--mute)}
+.pm{overflow-x:auto;margin:0 -4px 4px;-webkit-overflow-scrolling:touch}.pm-t{border-collapse:separate;border-spacing:4px;font-size:12px}
+.pm-t th,.pm-t td{background:var(--card);border-radius:10px;padding:6px 7px;min-width:92px;max-width:92px;vertical-align:top;text-align:left;line-height:1.35}
+.pm-t th.pd{cursor:pointer}.pm-t th u{display:block;text-decoration:none;color:var(--acc);font-size:11px;font-weight:700;margin:2px 0}.pm-t td.pm-gap{background:none}.pm-t td.pm-sep{background:none;color:var(--mute);font-size:11px;padding:6px 2px 0}.pm-t small.ork{color:var(--mute);font-size:10px}
+.pm-t th b{display:block;font-size:13px}.pm-t th span{display:block;font-weight:700}.pm-t th small{display:block;color:var(--mute);font-weight:400;font-size:11px}
+.pm-t .rk{position:sticky;left:0;z-index:1;min-width:26px;max-width:26px;text-align:center;font-weight:700;color:var(--mute);background:var(--bg)}
+.pm-t td.pc{cursor:pointer}.pm-t td b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.pm-t td span{display:block;font:700 15px "Space Grotesk","Noto Sans KR",sans-serif}
+.pm-t td small{display:block;color:var(--mute);font-size:11px}.pm-t td i{display:block;font-style:normal;font-size:11px;font-weight:700}.pm-t td i.up{color:var(--up)}.pm-t td i.dn{color:var(--dn)}
+.pm-t td em{display:inline-block;font-style:normal;background:var(--acc);color:#fff;border-radius:5px;padding:0 4px;font-size:10px;margin-top:2px}
+.pm-t td.bu{box-shadow:inset 3px 0 0 var(--up)}.pm-t td.bd{box-shadow:inset 3px 0 0 var(--dn)}
+.sg-t{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3px;font-size:13px;margin:6px 0 4px}.sg-t th{font-weight:600;color:var(--mute);font-size:12px;text-align:center;padding:2px}.sg-t th:first-child{text-align:left}
+.sg-t td{background:var(--card);border-radius:8px;padding:7px 6px;text-align:center;font-variant-numeric:tabular-nums}.sg-t td:first-child{text-align:left;font-weight:600}
+.sg-t td.h3{background:light-dark(#f8c9ce,#5a1f28)}.sg-t td.h2{background:light-dark(#fbe1e4,#3f1d25)}.sg-t td.c3{background:light-dark(#c3d6f6,#16335f)}.sg-t td.c2{background:light-dark(#e1eafa,#152a47)}
+.sg-coin{display:flex;justify-content:space-between;gap:8px;background:var(--card);border-radius:12px;padding:10px 14px;margin:6px 0;cursor:pointer}.sg-coin small{color:var(--mute);display:block;font-size:12px}
+.sg-state{border-radius:12px;padding:12px 14px;margin:8px 0;font-size:14px;line-height:1.55}.sg-state.off{background:light-dark(#e1eafa,#152a47)}.sg-state.on{background:light-dark(#fbe1e4,#3f1d25)}
+.pk-st{background:var(--soft);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.5}.pk-st b{color:var(--acc)}
+.lrn{display:grid;grid-template-columns:1fr auto auto auto;gap:4px 10px;font-size:13.5px;align-items:center}.lrn>div{padding:3px 0;border-bottom:1px dotted var(--line)}.lrn .h{color:var(--mute);font-size:12px}
+.ok{color:var(--up);font-weight:700}.no{color:var(--dn);font-weight:700}
+.wseg{margin:4px 0 12px}.wseg button{min-width:110px}
+.aw{background:var(--card);border-radius:14px;padding:12px 14px;cursor:pointer;margin-bottom:10px}.aw-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.aw-h b{font-size:17px}.aw-h .r{margin-left:auto;font-weight:700}
+.aw p{margin:6px 0 0;font-size:13.5px}.aw .m{color:var(--mute);font-size:12.5px}.aw .go{color:#b45309}
+.alog{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:6px 0;border-bottom:1px dotted var(--line)}.alog>span:last-child{white-space:nowrap;color:var(--mute)}.alog .in{color:var(--up);font-weight:700}.alog .out{color:var(--dn);font-weight:700}
+.rec li .rn{display:inline-block;min-width:1.8em;color:var(--mute);font-weight:700}
+.box{background:var(--card);border-radius:14px;padding:4px 16px;margin-top:14px}
+.box summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700}
+.box[open]{padding-bottom:16px}
+.how{margin:0 0 12px}
+.sim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.sim div{background:var(--card);border-radius:12px;padding:10px;text-align:center}
+.sim b{display:block;font:700 20px "Space Grotesk",sans-serif}.sim>div>span{font-size:12px;color:var(--mute)}
+.rec{background:var(--card);border-radius:12px;margin-top:8px;padding:2px 14px}
+.rec summary{display:flex;justify-content:space-between;gap:8px;min-height:46px;align-items:center;cursor:pointer;font-size:15px}
+.rec li{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px dotted var(--line)}
+.rec ul{list-style:none;margin:0 0 10px;padding:0}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1 id="headline">업비트 거래량 분석</h1>
+    <p class="sub" id="status">업비트에서 데이터를 불러오는 중…</p>
+   </div>
+   <div class="ctl">
+    <select id="auto" aria-label="자동 새로고침">
+     <option value="0">자동 새로고침 끔</option><option value="1">1분마다</option><option value="5">5분마다</option><option value="10">10분마다</option><option value="30">30분마다</option>
+    </select>
+    <button id="refresh" class="pri">지금 새로고침</button>
+   </div>
+  </div>
+  <div class="prog" id="progWrap"><i id="prog"></i></div>
+  <div id="error" class="err" hidden></div>
+ </div>
+</header>
+
+<main class="band" style="padding-top:0">
+ <div class="wrap">
+  <nav id="nav">
+   <a href="#picks" data-v="picks">오늘의 후보</a>
+   <a href="#daily" data-v="daily">일별 거래량</a>
+   <a href="#surge" data-v="surge">급등 분석</a>
+   <a href="#live" data-v="live">실시간 순위</a>
+   <a href="#watch" data-v="watch">관심 <span id="wcount"></span></a>
+   <a href="#info" data-v="info">코인 정보</a>
+   <a href="#news" data-v="news">뉴스</a>
+   <a href="#futures" data-v="futures">선물</a>
+   <a href="#check" data-v="check">자체 검진</a>
+  </nav>
+
+  <section id="v-picks">
+   <div id="strongBox"></div>
+   <div id="tendBox"></div>
+   <div class="figs f4">
+    <div class="fig"><b id="f1">-</b><span>원화 마켓 코인</span></div>
+    <button class="fig hot figb" data-fl="vol"><b id="f2">-</b><span>거래량 2배 이상 늘어난 코인 <u>보기 ▾</u></span></button>
+    <button class="fig figb" data-fl="up"><b id="f3">-</b><span>24시간 동안 오른 코인 비율 <u>보기 ▾</u></span></button>
+    <div class="fig"><b id="f4">-</b><span>전체 거래대금, 평소 대비</span></div>
+   </div>
+   <div id="figList" class="box" hidden></div>
+   <div id="bars" hidden></div>
+   <div class="mood" id="mood"></div>
+   <h2>종합 추천 <small style="font-size:13px;font-weight:400;color:var(--mute)">급등 가능성 + 오를 성향 + 거래량</small></h2>
+   <details class="box how" id="pickNote"><summary>점수는 어떻게 매기나요?</summary><p class="note"><b>세 가지 점수를 섞어서 순위를 매겨요: 크게 오를 가능성 30% + 꾸준히 오를 가능성 30% + 거래량 40%.</b><br><br>
+① <b>크게 오를 가능성</b>: 내일 하루 안에 지금보다 20% 넘게 오를 확률이에요. 2017년부터 업비트 코인들의 하루하루 기록 30만 개를 컴퓨터가 공부해서, 크게 오르기 전날 자주 보이던 모습(가격 흐름, 거래량, 출렁임 등)과 얼마나 닮았는지로 계산해요.<br>
+② <b>꾸준히 오를 가능성</b>: 내일 다른 코인들보다 더 오를 확률이에요. 크게 튀지는 않아도 안정적으로 오르는 코인을 찾아요.<br>
+③ <b>거래량</b>: 사람들이 최근 얼마나 많이 사고팔았는지예요. 최근 5일 동안 거래가 늘었는지, 오늘 평소보다 많은지, 최근 1시간에 몰렸는지 등을 봐요.<br><br>
+위쪽의 🔥 상자는 ①만, 📈 상자는 ②만 따로 본 거예요.<br>
+빼는 코인: 가격이 1달러에 묶인 스테이블코인, 비트코인처럼 너무 큰 코인 (아래 '제외 코인'에서 바꿀 수 있어요).</p></details>
+   <details class="box how" id="exclBox"><summary>🚫 제외 코인 <span id="exclN"></span></summary><div id="exclBody"></div></details>
+   <div id="pastBox"></div>
+   <div class="pk-st" id="pickSt" hidden></div>
+   <div id="pickBox"><div class="empty">후보를 불러오는 중이에요</div></div>
+   <button class="more" id="pickMore" hidden>후보 더 보기</button>
+   <details class="box fold" style="margin-top:20px"><summary>📋 성적표: 지난 7일 후보는 어떻게 됐나</summary><div id="simBox"></div><div id="recBox"></div></details>
+   <details class="box fold"><summary>🔍 채점과 학습: 어떤 거래량 지표가 잘 맞았나</summary><div id="learnBox"></div></details>
+   <details class="box" id="dRules"><summary>거래량이 늘면 그 뒤 가격은? (데이터로 본 규칙)</summary>
+   <p class="note">업비트 원화 코인 전체의 최근 약 200일 일별 데이터로 계산합니다. '평소'는 직전 7일 평균 거래대금이고, 거래대금 1억 원 미만인 날은 뺐어요.</p>
+   <div class="filters">
+    <label>얼마 뒤 가격을 볼까요<select id="hz"><option value="1">다음 날</option><option value="3">3일 뒤</option><option value="7">7일 뒤</option></select></label>
+    <label>기간<select id="per"><option value="60">최근 60일</option><option value="120">최근 120일</option><option value="200" selected>전체(약 200일)</option></select></label>
+   </div>
+   <div id="rulesBox"></div>
+   </details>
+   <details class="box" id="dMarket"><summary>전체 코인 표 (필터·정렬·CSV)</summary>
+   <div class="presets" id="presets">
+    <button data-p="all">전체 보기</button>
+    <button data-p="surge">거래량 2~5배 늘고 가격 상승</button>
+    <button data-p="boom">거래량 10배 이상 폭발</button>
+    <button data-p="quiet">거래량 줄고 가격 하락</button>
+   </div>
+   <div class="filters">
+    <label>코인 검색<input type="search" id="q" placeholder="이름이나 심볼"></label>
+    <label>최소 거래대금(억 원)<input type="number" id="minv" min="0" step="1" value="3"></label>
+    <label>거래량 배수 최소<input type="number" id="rmin" min="0" step="0.5" value="0"></label>
+    <label>거래량 배수 최대<input type="number" id="rmax" min="0" step="0.5" placeholder="제한 없음"></label>
+    <label>가격<select id="dir"><option value="all">전체</option><option value="up">오른 코인만</option><option value="down">내린 코인만</option></select></label>
+    <label class="chk"><input type="checkbox" id="nowarn" checked>유의 종목 빼기</label>
+    <button id="csv">CSV 저장</button>
+   </div>
+   <p class="note" id="count"></p>
+   <div class="scroll"><table id="tbl">
+    <thead><tr>
+     <th></th><th data-k="name">코인</th><th data-k="price">현재가(원)</th><th data-k="v24">24시간 거래대금</th>
+     <th data-k="ratio" class="s">거래량 배수</th><th data-k="yday">어제 거래량 증감</th><th data-k="chg24">24시간 가격</th><th data-k="chg7">7일 가격</th><th data-k="hist">과거: 다음 날 오른 비율</th>
+    </tr></thead><tbody id="rows"></tbody></table></div>
+   <button class="more" id="more" hidden>더 보기</button>
+   </details>
+  </section>
+
+  <section id="v-daily" hidden>
+   <h2>코인별 일별 거래량</h2>
+   <div class="filters">
+    <label>기간<select id="hmDays"><option value="7" selected>7일</option><option value="14">14일</option><option value="30">30일</option></select></label>
+    <label>정렬<select id="hmSort"><option value="v24">거래대금 큰 순</option><option value="now">거래량 많이 는 순 (전날 대비)</option><option value="streak">거래량 연속으로 늘어난 날 많은 순</option><option value="chg24">가격 많이 오른 순</option></select></label>
+   </div>
+   <details class="box how"><summary>보는 법 · 검색</summary>
+   <p class="note">칸 하나 = 그날 하루 성적이에요. 위에서부터 ① 하루 거래대금(억 원) ② 전날보다 늘거나 준 금액과 % ③ 그날 가격 변동률 ④ 고른 정렬 기준으로 매긴 그날 순위와 전날 대비 순위 변동(▲ 오름, ▼ 내림)이에요. 빨강은 증가·상승, 파랑은 감소·하락. 맨 왼쪽 "지금"은 최근 24시간이고 어제와 비교해요. 옆으로 밀면 예전 날짜가 나와요.</p>
+   <div class="filters">
+    <label>코인 검색<input type="search" id="hq" placeholder="이름이나 심볼"></label>
+    <label class="chk"><input type="checkbox" id="hw">관심 코인만</label>
+   </div>
+   </details>
+   <div class="scroll" id="hm"><div class="empty">일별 데이터를 모으는 중이에요</div></div>
+   <button class="more" id="hmMore" hidden>더 보기</button>
+  </section>
+
+
+  <section id="v-live" hidden>
+   <h2>실시간 거래대금 순위</h2>
+   <p class="note" id="lvAt">불러오는 중…</p>
+   <div class="presets" id="lvSort"><button data-s="v" class="on">거래대금 순</button><button data-s="up">상승률 순</button><button data-s="dn">하락률 순</button></div>
+   <div class="lv-h"><span>순위</span><span>코인</span><span>현재가 · 전일 대비</span><span>거래대금(24h)</span></div>
+   <div id="lvList"></div>
+   <button class="more" id="lvMore" hidden>더 보기</button>
+  </section>
+
+  <section id="v-info" hidden>
+   <h2>코인 정보 <small style="font-size:13px;font-weight:400;color:var(--mute)">분류별 · 시가총액 순</small></h2>
+   <p class="note" id="ciNote">불러오는 중…</p>
+   <div class="ci-chips" id="ciChips"></div>
+   <div id="ciBox"></div>
+  </section>
+  <section id="v-watch" hidden>
+   <div class="seg wseg" id="wSeg"><button data-w="user" class="on">사용자 <span id="wcU"></span></button><button data-w="ai">AI 데이터 <span id="wcA"></span></button></div>
+   <div id="wUser">
+   <p class="note">내가 ♡를 누른 코인이에요. 코인 표나 코인 창에서 ♡를 누르면 여기에 모여요. 추가한 날의 가격과 비교하고 메모를 남길 수 있어요. 이 브라우저에만 저장됩니다.</p>
+   <div id="watchBox"></div>
+   </div>
+   <div id="wAi" hidden>
+   <details class="box how"><summary>AI가 넣고 빼는 기준</summary><p class="note" id="aiRule"></p></details>
+   <div id="aiBox"></div>
+   <h2 style="margin-top:24px">최근 7일 넣고 뺀 기록</h2>
+   <div id="aiLog"></div>
+   </div>
+  </section>
+
+  <section id="v-news" hidden>
+   <h2>코인 시장 뉴스·정보</h2>
+   <p class="note" id="newsUpd">별은 확인해 볼 만한 정도예요. ★★★ 꼭 확인 (거래 종료·유의 지정 등), ★★ 주의할 이슈, ★ 참고. 코인 이름을 누르면 그 코인의 거래량 화면이 열려요.</p>
+   <div class="presets" id="newsF">
+    <button data-f="all" class="on">전체</button><button data-f="market">시장 전체</button><button data-f="coin">코인 소식</button><button data-f="alert">업비트 경보</button>
+   </div>
+   <div id="newsBox"><div class="empty">뉴스를 불러오는 중이에요</div></div>
+  </section>
+
+  <section id="v-surge" hidden>
+   <h2>내일 하루 +20% 급등 가능성</h2>
+   <div id="sgBox"><div class="empty">불러오는 중이에요</div></div>
+  </section>
+
+  <section id="v-check" hidden>
+   <h2>자체 검진 <small style="font-size:13px;font-weight:400;color:var(--mute)">우리 추천의 실제 성적과 발전 기록</small></h2>
+   <div id="ckBox"></div>
+  </section>
+  <section id="v-futures" hidden>
+   <h2>해외 거래소 비트코인 선물: 롱·숏과 청산</h2>
+   <p class="note" id="fuSub">OKX 비트코인 무기한 선물 공개 데이터예요. 매시간 갱신돼요.</p>
+   <div id="fuBox"><div class="empty">데이터를 불러오는 중이에요</div></div>
+  </section>
+
+
+  <details class="box gloss nofold" id="pushBox"><summary>🔔 휴대폰으로 급등 알림 받기</summary><ol style="margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.6">
+   <li><b>ntfy 앱이 있으면</b> 아래 '📱 ntfy 앱에 바로 연결'을 누르고 <b>구독</b>을 눌러요. 앱이 없으면 '앱 없이 (크롬)'을 눌러요.</li>
+   <li>열린 화면에서 <b>알림 허용</b>(Allow / Grant)을 눌러요. 물어보지 않으면 화면의 종 모양이나 '알림 켜기'를 눌러요.</li>
+   <li>끝. 아침 확신 코인과 장중 급등 신호가 나오면 휴대폰 알림이 떠요. 알림을 누르면 이 사이트가 열려요.</li>
+  </ol><p style="margin:10px 0 4px"><a class="btn" href="ntfy://ntfy.sh/ub-surge-3054952fd6">📱 ntfy 앱에 바로 연결</a> <a class="btn" style="background:var(--mute)" href="https://ntfy.sh/ub-surge-3054952fd6" target="_blank" rel="noopener">🔔 앱 없이 (크롬)</a></p>
+  <p class="note">무료 알림 서비스 ntfy의 웹 화면이에요. 가입·설치가 필요 없어요. 그 화면에서 지난 알림도 볼 수 있어요.</p></details>
+  <details class="box gloss nofold"><summary>📖 처음이세요? 용어 풀이</summary><ul>
+   <li><b>하루</b> = 업비트는 <b>아침 9시</b>에 하루가 바뀌어요. 여기서 "오늘", "다음 날"은 모두 아침 9시 기준이에요.</li>
+   <li><b>거래대금</b> = 그 코인이 하루 동안 사고팔린 돈의 합계. 많을수록 사람들이 관심을 많이 가졌다는 뜻이에요.</li>
+   <li><b>평소 대비 2배</b> = 최근 일주일 평균보다 거래가 두 배 많다는 뜻이에요.</li>
+   <li><b>급등</b> = 하루 안에 한 번이라도 전날 마지막 가격보다 <b>20% 넘게</b> 오른 것. <b>급락</b> = 15% 넘게 떨어진 것.</li>
+   <li><b>종가</b> = 하루가 끝날 때(다음 날 아침 9시)의 마지막 가격.</li>
+   <li><b>확률 10%</b> = 과거에 비슷한 모습이던 코인 100개 중 10개꼴로 그 일이 일어났다는 뜻. 확실하다는 뜻이 아니에요.</li>
+   <li><b>전체 코인</b> = 같은 날 업비트 코인 전부의 평균. 우리 추천이 이것보다 좋아야 의미가 있어요.</li>
+   <li><b>시가총액</b> = 코인 가격 × 시장에 풀린 개수. 코인의 덩치예요.</li>
+   <li><b>유의 종목</b> = 업비트가 "위험하니 조심하라"고 경고한 코인. 거래 중단될 수 있어요.</li>
+   <li><b>스테이블코인</b> = 가격이 1달러에 묶여 거의 안 움직이는 코인 (테더 등).</li>
+   <li><b>손절</b> = 정해 둔 만큼 떨어지면 더 잃기 전에 파는 것. 크게 오를 코인은 크게 떨어지기도 해서 미리 정해 두는 게 좋아요.</li>
+  </ul><p class="note">이 사이트는 참고용이에요. 투자 권유가 아니에요.</p></details>
+  <footer>
+   <p>데이터: 업비트 공개 시세 API (api.upbit.com). 업비트의 하루는 한국시간 오전 9시에 바뀝니다. 과거 통계는 앞으로도 같다는 보장이 없으며, 이 도구는 투자 권유가 아닙니다.</p>
+  </footer>
+ </div>
+</main>
+
+<dialog id="dlg">
+ <div class="dh">
+  <div><h2 id="dName"></h2><div class="note" id="dSub"></div></div>
+  <div class="ctl"><button id="dStar">♡ 관심 코인</button><button id="dClose" aria-label="닫기">닫기</button></div>
+ </div>
+ <div class="db">
+  <div class="kv" id="dKv"></div>
+  <div>
+   <div class="ctl" style="justify-content:space-between">
+    <div class="seg" id="dPer"><button data-p="H1">1시간</button><button data-p="H4" class="on">4시간</button><button data-p="D">일</button><button data-p="W">주</button><button data-p="M">월</button></div>
+    <span class="legend">아래 막대는 거래대금 · 눌러서 이동평균 켜고 끄기</span>
+   </div>
+   <div class="lcleg" id="lcLeg"></div>
+   <div class="maleg" id="maLeg"></div>
+   <div id="chart" role="img" aria-label="캔들 차트와 거래대금"></div>
+  </div>
+  <div><div class="legend">날짜별 거래대금 (괄호는 전날 대비)과 가격 변동</div><div class="dstrip" id="dStrip"></div></div>
+  <div id="dNewsWrap"><div class="legend">관련 뉴스·정보</div><div class="dnews" id="dNews"></div></div>
+  <label class="note">메모<textarea id="dMemo" placeholder="이 코인에 대한 메모 (관심 코인에 추가하면 저장돼요)"></textarea></label>
+  <div class="scroll"><table><thead><tr><th>날짜</th><th>거래대금</th><th>전날 대비 거래량</th><th>종가</th><th>가격 변동</th></tr></thead><tbody id="dRows"></tbody></table></div>
+ </div>
+</dialog>
+
+<script src="lwc-5.1.0.js"></script>
+<script>if (!window.LightweightCharts) document.write('<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.1.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
+<script>if (!window.LightweightCharts) document.write('<script src="https://unpkg.com/lightweight-charts@5.1.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
+<script>
+{
+const API = new URLSearchParams(location.search).get('api') || 'https://api.upbit.com/v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+
+// ---------- 상태 ----------
+let markets = {};        // market -> {name, warn}
+let tick = {};           // market -> ticker
+let cand = {};           // market -> [[date, value, close], ...] 오래된→최신, 완성된 날만
+let rows = [];
+let stats = null;
+let sortK = 'ratio', sortAsc = false, shown = 100;
+let watch = store.get('ub_watch', {});   // market -> {added, price, memo}
+let prefs = store.get('ub_prefs', {});
+let busy = false, timer = null, openM = null;
+
+// ---------- API ----------
+let last = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function get(path, params) {
+  const url = API + path + (params ? '?' + new URLSearchParams(params) : '');
+  for (let a = 0; a < 6; a++) {
+    const w = 115 - (Date.now() - last); if (w > 0) await sleep(w);
+    last = Date.now();
+    try {
+      const r = await fetch(url);
+      if (r.status === 429) { await sleep(600 * (a + 1)); continue; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) { if (a === 5) throw e; await sleep(800); }
+  }
+  throw new Error('요청 실패');
+}
+
+// ---------- 수집 ----------
+async function loadMarkets() {
+  const all = await get('/market/all', { isDetails: 'true' });
+  markets = {};
+  for (const m of all) if (m.market.startsWith('KRW-'))
+    markets[m.market] = { name: m.korean_name, warn: (m.market_warning && m.market_warning !== 'NONE') || !!(m.market_event && m.market_event.warning), caution: Object.entries(m.market_event?.caution || {}).filter(([, v]) => v).map(([k]) => k) };
+}
+async function loadTickers() {
+  const codes = Object.keys(markets), t = {};
+  for (let i = 0; i < codes.length; i += 100)
+    for (const x of await get('/ticker', { markets: codes.slice(i, i + 100).join(',') })) t[x.market] = x;
+  tick = t;
+}
+async function loadCandles() {
+  const today = tick['KRW-BTC']?.trade_date_kst || '';
+  const cache = store.get('ub_candles', null);
+  if (cache && cache.day === today && cache.v === 2 && cache.m) cand = cache.m; else cand = {};
+  const need = Object.keys(markets).filter(m => !cand[m]);
+  let n = 0;
+  for (const m of need) {
+    try {
+      const c = await get('/candles/days', { market: m, count: 200 });
+      const rs = c.reverse().map(x => [x.candle_date_time_kst.slice(0, 10), Math.round(x.candle_acc_trade_price), x.trade_price, x.opening_price, x.high_price, x.low_price, Date.parse(x.candle_date_time_utc + 'Z')]);
+      cand[m] = rs.filter(x => x[6] + 864e5 <= Date.now()).map(x => x.slice(0, 6));
+      const lv = rs.filter(x => x[6] + 864e5 > Date.now()).pop(); if (lv) LIVE[m] = lv.slice(0, 6);
+    } catch { cand[m] = []; }
+    n++;
+    setProg(n / need.length, `일별 데이터 모으는 중 ${n}/${need.length}`);
+    if (n % 25 === 0 || n === need.length) { build(); render(); }
+  }
+  if (need.length) store.set('ub_candles', { day: today, v: 2, m: cand });
+}
+
+// ---------- 계산 ----------
+const BK = [[0,1,'평소보다 적음'],[1,2,'1~2배'],[2,3,'2~3배'],[3,5,'3~5배'],[5,10,'5~10배'],[10,Infinity,'10배 이상']];
+const bucket = r => BK.findIndex(([lo, hi]) => r >= lo && r < hi);
+function calcStats(h, period) {
+  const g = {};
+  for (const m in cand) {
+    const c = cand[m].slice(-period); if (c.length < 10) continue;
+    for (let i = 7; i < c.length - h; i++) {
+      let s = 0; for (let j = i - 7; j < i; j++) s += c[j][1];
+      const avg = s / 7; if (avg <= 0 || c[i][1] < 1e8) continue;
+      const key = bucket(c[i][1] / avg) + (c[i][2] > c[i - 1][2] ? 'u' : 'd');
+      const f = c[i + h][2] / c[i][2] - 1;
+      (g[key] ||= []).push(f);
+    }
+  }
+  const out = {};
+  for (const k in g) {
+    const xs = g[k].sort((a, b) => a - b), n = xs.length;
+    out[k] = { n, up: xs.filter(x => x > 0).length / n, avg: xs.reduce((a, b) => a + b, 0) / n,
+      med: xs[n >> 1], big: xs.filter(x => x >= .05).length / n, crash: xs.filter(x => x <= -.05).length / n };
+  }
+  return out;
+}
+function build() {
+  stats = calcStats(1, 200);
+  rows = Object.keys(markets).filter(m => tick[m]).map(m => {
+    const t = tick[m], c = cand[m] || [], r = { m, sym: m.slice(4), name: markets[m].name, warn: markets[m].warn,
+      price: t.trade_price, v24: t.acc_trade_price_24h, chg24: t.signed_change_rate, ratio: null, yday: null, chg7: null, hist: null, avg7: null };
+    if (c.length >= 8) {
+      const l7 = c.slice(-7); r.avg7 = l7.reduce((a, x) => a + x[1], 0) / 7;
+      if (r.avg7 > 0) r.ratio = r.v24 / r.avg7;
+      const a = c[c.length - 2][1]; r.yday = a ? c[c.length - 1][1] / a - 1 : null;
+      r.chg7 = t.trade_price / c[c.length - 7][2] - 1;
+      if (r.ratio != null) { const s = stats[bucket(r.ratio) + (r.chg24 > 0 ? 'u' : 'd')]; if (s) r.hist = s.up; }
+    }
+    return r;
+  });
+}
+
+// ---------- 표시 도우미 ----------
+const won = v => { if (v == null) return '-'; const e = v / 1e8; return (e >= 10 ? Math.round(e).toLocaleString() : e >= 0.1 ? e.toFixed(1) : e > 0 ? '0.1 미만 ' : '0') + '억'; };
+const pr = p => p >= 100 ? Math.round(p).toLocaleString() : p >= 1 ? p.toLocaleString(undefined, { maximumFractionDigits: 2 }) : p.toLocaleString(undefined, { maximumSignificantDigits: 4 });
+const pc = (v, d = 1) => v == null ? '-' : `<span class="${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${v > 0 ? '+' : ''}${(v * 100).toFixed(d)}%</span>`;
+const mul = v => v == null ? '<span class="note">모으는 중</span>' : `<span class="mul ${v >= 2 ? 'h' : ''}">${v.toFixed(1)}배</span>`;
+function setProg(f, msg) { $('prog').style.width = (f * 100) + '%'; $('progWrap').hidden = f >= 1; if (msg) $('status').textContent = msg; }
+
+// ---------- 필터 ----------
+const PRESETS = {
+  all: { rmin: 0, rmax: '', dir: 'all' },
+  surge: { rmin: 2, rmax: 5, dir: 'up' },
+  boom: { rmin: 10, rmax: '', dir: 'all' },
+  quiet: { rmin: 0, rmax: 1, dir: 'down' }
+};
+function filtered() {
+  const q = $('q').value.trim().toLowerCase(), minv = (+$('minv').value || 0) * 1e8,
+    rmin = +$('rmin').value || 0, rmax = $('rmax').value === '' ? Infinity : +$('rmax').value, dir = $('dir').value, nw = $('nowarn').checked;
+  return rows.filter(r => (!q || r.name.toLowerCase().includes(q) || r.sym.toLowerCase().includes(q))
+    && r.v24 >= minv && (nw ? !r.warn : true)
+    && (dir === 'all' || (dir === 'up' ? r.chg24 > 0 : r.chg24 < 0))
+    && ((rmin <= 0 && rmax === Infinity) || (r.ratio != null && r.ratio >= rmin && r.ratio <= rmax)))
+    .sort((a, b) => {
+      const x = a[sortK], y = b[sortK];
+      if (x == null) return 1; if (y == null) return -1;
+      const d = typeof x === 'string' ? x.localeCompare(y, 'ko') : x - y;
+      return sortAsc ? d : -d;
+    });
+}
+function savePrefs() {
+  prefs = { q: $('q').value, minv: $('minv').value, rmin: $('rmin').value, rmax: $('rmax').value, dir: $('dir').value, nowarn: $('nowarn').checked, sortK, sortAsc, auto: $('auto').value, hz: $('hz').value, per: $('per').value, hmDays: $('hmDays').value, hmSort: $('hmSort').value };
+  store.set('ub_prefs', prefs);
+  document.querySelectorAll('#presets button').forEach(b => {
+    const p = PRESETS[b.dataset.p];
+    b.classList.toggle('on', String(p.rmin) === String(+$('rmin').value || 0) && String(p.rmax) === $('rmax').value && p.dir === $('dir').value);
+  });
+}
+
+// ---------- 그리기 ----------
+const rowHtml = r => `<tr data-m="${esc(r.m)}">
+  <td><button class="star ${watch[r.m] ? 'on' : ''}" data-star="${esc(r.m)}" aria-label="관심 코인">${watch[r.m] ? '♥' : '♡'}</button></td>
+  <td>${esc(r.name)}<span class="sym">${esc(r.sym)}</span>${coinBadge(r.m)}</td>
+  <td class="num">${pr(r.price)}</td><td>${won(r.v24)}</td><td>${mul(r.ratio)}</td><td>${pc(r.yday, 0)}</td>
+  <td>${pc(r.chg24)}</td><td>${pc(r.chg7)}</td><td>${r.hist == null ? '-' : Math.round(r.hist * 100) + '%'}</td></tr>`;
+
+function renderTable() {
+  const f = filtered();
+  $('rows').innerHTML = f.slice(0, shown).map(rowHtml).join('') || '<tr><td colspan="9" style="text-align:center;padding:24px" class="note">조건에 맞는 코인이 없어요</td></tr>';
+  $('more').hidden = f.length <= shown;
+  $('more').textContent = `더 보기 (${f.length - shown}개 남음)`;
+  $('count').textContent = `${f.length}개 코인`;
+  document.querySelectorAll('th[data-k]').forEach(th => { th.classList.toggle('s', th.dataset.k === sortK); th.classList.toggle('asc', th.dataset.k === sortK && sortAsc); });
+}
+// 숫자 칸을 누르면 해당 코인 목록 (사용자 요청 12/23)
+let FL = '';
+function renderFigList() {
+  const box = $('figList'); document.querySelectorAll('.figb').forEach(b => b.classList.toggle('on', b.dataset.fl === FL));
+  if (!FL) { box.hidden = true; return; }
+  let L, title;
+  if (FL === 'vol') { L = rows.filter(r => r.ratio != null && !r.warn && r.v24 >= 3e8 && r.ratio >= 2).sort((a, b) => b.ratio - a.ratio);
+    title = `거래량이 평소(최근 7일 평균)의 2배 넘는 코인 ${L.length}개 <small>(24시간 거래대금 3억 원 이상, 유의 종목 빼고 · 많이 늘어난 순)</small>`; }
+  else { L = rows.filter(r => r.chg24 > 0).sort((a, b) => b.chg24 - a.chg24);
+    title = `24시간 동안 오른 코인 ${L.length}개 <small>(전체 ${rows.length}개 중 · 많이 오른 순)</small>`; }
+  box.hidden = false;
+  box.innerHTML = `<div class="fl-h"><b>${title}</b><button class="fl-x" data-fl="${FL}">닫기 ✕</button></div>`
+    + (L.length ? `<div class="fl-l">${L.map((r, i) => `<div class="fl" data-m="${esc(r.m)}"><span class="fl-n">${i + 1}</span><b>${esc(r.name)}${coinBadge(r.m)}</b><span>${FL === 'vol' ? `<em class="up">${r.ratio.toFixed(1)}배</em>` : pc(r.chg24)}</span><small>${FL === 'vol' ? pc(r.chg24) + ' · ' : ''}${won(r.v24)}</small></div>`).join('')}</div><p class="note">코인을 누르면 차트가 열려요.</p>` : '<p class="note">지금은 없어요.</p>');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-fl]'); if (!b) return; FL = FL === b.dataset.fl ? '' : b.dataset.fl; renderFigList();
+  if (FL) $('figList').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+function renderHero() {
+  const ok = rows.filter(r => r.ratio != null && !r.warn && r.v24 >= 3e8);
+  $('f1').textContent = rows.length || '-';
+  $('f2').textContent = ok.length ? ok.filter(r => r.ratio >= 2).length + '개' : '-';
+  $('f3').textContent = rows.length ? Math.round(rows.filter(r => r.chg24 > 0).length / rows.length * 100) + '%' : '-';
+  const tv = rows.reduce((a, r) => a + r.v24, 0), ta = rows.reduce((a, r) => a + (r.avg7 || 0), 0);
+  $('f4').textContent = ta ? (tv / ta).toFixed(2) + '배' : '-';
+  renderFigList();
+  const top = ok.sort((a, b) => b.ratio - a.ratio).slice(0, 12);
+  if (!top.length) return;
+  const mx = Math.max(...top.map(r => Math.min(r.ratio, 50)));
+  $('bars').innerHTML = top.map(r => `<button class="bar" data-m="${esc(r.m)}"><span class="nm">${esc(r.name)}</span>
+    <span class="t"><i style="width:${Math.max(3, Math.min(r.ratio, 50) / mx * 100)}%;background:${r.chg24 > 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>
+    <span class="v">${r.ratio.toFixed(1)}배</span></button>`).join('');
+  const best = top[0];
+}
+function renderWatch() {
+  const ms = Object.keys(watch);
+  const na = (AIW && AIW.items || []).length; $('wcount').textContent = ms.length + na ? `(${ms.length + na})` : ''; $('wcU').textContent = `(${ms.length})`; $('wcA').textContent = `(${na})`;
+  renderAiWatch();
+  if (!ms.length) { $('watchBox').innerHTML = '<div class="empty">아직 관심 코인이 없어요. 전체 코인 표에서 ♡를 눌러 추가해 보세요.</div>'; return; }
+  const by = Object.fromEntries(rows.map(r => [r.m, r]));
+  $('watchBox').innerHTML = `<div class="scroll"><table><thead><tr><th></th><th>코인</th><th>추가한 날</th><th>그때 가격</th><th>지금 가격</th><th>추가 후 변동</th><th>거래량 배수</th><th>24시간 가격</th><th style="text-align:left">메모</th></tr></thead><tbody>${
+    ms.map(m => { const w = watch[m], r = by[m]; const d = new Date(w.added);
+      return `<tr data-m="${esc(m)}"><td><button class="star on" data-star="${esc(m)}" aria-label="관심 코인에서 빼기">♥</button></td>
+      <td>${esc(r ? r.name : m)}${coinBadge(m)}<span class="sym">${esc(m.slice(4))}</span></td>
+      <td>${d.getMonth() + 1}/${d.getDate()}</td><td>${pr(w.price)}</td><td>${r ? pr(r.price) : '-'}</td>
+      <td>${r ? pc(r.price / w.price - 1) : '-'}</td><td>${r ? mul(r.ratio) : '-'}</td><td>${r ? pc(r.chg24) : '-'}</td>
+      <td style="text-align:left;white-space:normal;max-width:280px">${esc(w.memo || '')}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+function renderRules() {
+  if (!Object.keys(cand).length) { $('rulesBox').innerHTML = '<div class="empty">일별 데이터를 모으면 여기에 통계가 나와요.</div>'; return; }
+  const h = +$('hz').value, s = calcStats(h, +$('per').value), lab = { 1: '다음 날', 3: '3일 뒤', 7: '7일 뒤' }[h];
+  let all = 0, allUp = 0; for (const k in s) { all += s[k].n; allUp += s[k].up * s[k].n; }
+  const base = all ? allUp / all : 0;
+  const tr = [];
+  BK.forEach(([, , name], i) => ['u', 'd'].forEach(d => { const x = s[i + d]; if (!x) return;
+    tr.push(`<tr><td>${name}</td><td>${d === 'u' ? '<span class="up">가격 오른 날</span>' : '<span class="dn">가격 내린 날</span>'}</td><td>${x.n.toLocaleString()}</td>
+    <td><span class="rb" style="width:${Math.round(x.up * 80)}px;background:${x.up > base ? 'var(--acc)' : 'var(--line)'}"></span>${(x.up * 100).toFixed(1)}%</td>
+    <td>${pc(x.avg, 2)}</td><td>${pc(x.med, 2)}</td><td>${(x.big * 100).toFixed(1)}%</td><td>${(x.crash * 100).toFixed(1)}%</td></tr>`); }));
+  $('rulesBox').innerHTML = `<p>모든 경우를 합치면 ${lab} 가격이 오른 비율은 <b>${(base * 100).toFixed(1)}%</b>예요. 이보다 높은 줄은 분홍 막대로 표시했어요.</p>
+  <div class="scroll"><table class="rules"><thead><tr><th>거래량 (평소 대비)</th><th>그날 가격</th><th>사례 수</th><th>${lab} 오른 비율</th><th>${lab} 평균</th><th>중앙값</th><th>+5% 이상</th><th>-5% 이하</th></tr></thead><tbody>${tr.join('')}</tbody></table></div>
+  <p class="note">읽는 법: '3~5배 / 가격 오른 날 / 오른 비율 45%'는 거래량이 평소의 3~5배이면서 가격이 오른 날, ${lab} 가격이 더 높았던 경우가 45%였다는 뜻이에요.</p>`;
+}
+
+let hmShown = 50;
+let NEWS = null;
+const CAU = { PRICE_FLUCTUATIONS: '가격 급변동', TRADING_VOLUME_SOARING: '거래량 급등', DEPOSIT_AMOUNT_SOARING: '입금량 급등', GLOBAL_PRICE_DIFFERENCES: '해외 거래소와 가격 차이', CONCENTRATION_OF_SMALL_ACCOUNTS: '소수 계정에 거래 집중' };
+async function loadNews() { try { const r = await fetch('news.json', { cache: 'no-store' }); if (r.ok) NEWS = await r.json(); } catch {} }
+function autoInfo(m) {
+  const k = markets[m]; if (!k) return [];
+  const out = [];
+  if (k.warn) out.push({ auto: true, stars: 2, tone: '주의', coins: [m], title: `${k.name}: 업비트 거래 유의 종목`, summary: '업비트가 거래 유의 종목으로 지정한 코인이에요. 정해진 기간 뒤에 거래지원이 끝날 수 있어서 가격이 크게 출렁일 수 있어요.', source: '업비트 (자동, 매시간 확인)' });
+  if (k.caution?.length) out.push({ auto: true, stars: 1, tone: '주의', coins: [m], title: `${k.name}: 업비트 주의 경보 (${k.caution.map(c => CAU[c] || c).join(', ')})`, summary: '업비트가 평소와 다른 움직임이 있다고 붙이는 경보예요. 가격이 오른다 내린다는 신호는 아니에요.', source: '업비트 (자동, 매시간 확인)' });
+  return out;
+}
+function infoFor(m) { return [...(NEWS?.items || []).filter(n => n.coins?.includes(m)), ...autoInfo(m)].sort((a, b) => b.stars - a.stars); }
+function coinStars(m) { return infoFor(m).reduce((a, n) => Math.max(a, n.stars || 0), 0); }
+function coinTone(m) { const l = infoFor(m).filter(n => !n.auto).sort((a, b) => (b.stars - a.stars) || (b.date || '').localeCompare(a.date || '')); const t = l[0] || infoFor(m)[0]; return t?.tone; }
+const coinStarTxt = m => coinBadge(m) + starTxt(coinStars(m), coinTone(m));
+const kstFmt = (iso, o) => new Date(iso).toLocaleString('ko-KR', Object.assign({ timeZone: 'Asia/Seoul' }, o));
+function delistOf(m) { return (NEWS?.delist || []).find(x => x.m === m && new Date(x.at).getTime() > Date.now() - 864e5); }
+function coinBadge(m) {
+  const d = delistOf(m);
+  return (markets[m]?.warn ? '<span class="yu" title="업비트 거래 유의 종목">유</span>' : '') +
+    (d ? `<span class="endb" title="거래지원 종료 ${esc(kstFmt(d.at, { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}">종료 ${esc(kstFmt(d.at, { month: 'numeric', day: 'numeric' }).replace(/\.\s?/g, '/').replace(/\/$/, ''))}</span>` : '');
+}
+function delistTxt(m) {
+  const d = delistOf(m); if (!d) return '';
+  const days = Math.ceil((new Date(d.at) - Date.now()) / 864e5);
+  return `거래지원 종료: ${kstFmt(d.at, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' })}${days > 0 ? ` (D-${days})` : days === 0 ? ' (오늘)' : ' (종료됨)'}${d.wd ? ` · 출금은 ${kstFmt(d.wd + 'T23:59:00+09:00', { month: 'long', day: 'numeric' })}까지` : ''}`;
+}
+const starTxt = (n, tone) => n ? `<span class="stars ${tone === '호재' || tone === '악재' ? tone : ''}" title="${tone || '정보'} ${n}단계">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>` : '';
+function newsCard(n, withChips = true) {
+  const chips = withChips ? (n.coins || []).filter(m => markets[m]).map(m => `<button class="chip" data-go="${esc(m)}">${esc(markets[m].name)}</button>`).join('') : '';
+  const link = n.url && /^https:\/\//.test(n.url) ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">원문 보기 · ${esc(n.source || '')}</a>` : `<span>${esc(n.source || '')}</span>`;
+  return `<article class="nc"><div class="meta">${starTxt(n.stars, n.tone)}${n.tone ? `<span class="tone ${esc(n.tone)}">${esc(n.tone)}</span>` : ''}${n.date ? `<span>${esc(n.date.slice(5).replace('-', '/'))}</span>` : ''}</div>
+    <h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p>${chips ? `<div class="chips">${chips}</div>` : ''}<div class="meta">${link}</div></article>`;
+}
+let newsF = 'all';
+function renderNews() {
+  const items = NEWS?.items || [];
+  const alerts = Object.keys(markets).flatMap(autoInfo);
+  let list = newsF === 'alert' ? alerts : items.filter(n => newsF === 'all' || (newsF === 'market' ? !(n.coins || []).some(m => m !== 'KRW-BTC') : (n.coins || []).some(m => m !== 'KRW-BTC')));
+  if (newsF !== 'alert') list = list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.stars - a.stars);
+  else list.sort((a, b) => b.stars - a.stars);
+  $('newsUpd').innerHTML = `<a href="https://upbit.com/service_center/notice" target="_blank" rel="noopener">업비트 공지사항 바로 보기 →</a><br>${NEWS?.updated ? esc(NEWS.updated) + ' 수집. 국내외 코인 뉴스에서 중요한 소식만 매시간 자동으로 골라요(AI 아닌 단어 기준). 유의 종목·주의 경보도 매시간 자동이에요. ' : ''}별 개수는 확인해 볼 만한 정도(★★★ 꼭 확인, ★★ 주의할 이슈, ★ 참고), 별 색은 빨강 = 호재, 파랑 = 악재, 주황 = 주의·중립이에요. 코인 이름을 누르면 자세히 볼 수 있어요.`;
+  $('newsBox').innerHTML = list.length ? `<div class="nw-list">${list.map(n => newsCard(n)).join('')}</div>` : '<div class="empty">아직 모은 소식이 없어요</div>';
+  document.querySelectorAll('#newsF button').forEach(b => b.classList.toggle('on', b.dataset.f === newsF));
+}
+let FU = null, HR = {};
+async function loadFutures() { try { const r = await fetch('futures.json', { cache: 'no-store' }); if (r.ok) FU = await r.json(); } catch {} }
+const usd = v => { const a = Math.abs(v); return a >= 1e8 ? (v / 1e8).toFixed(2) + '억 달러' : a >= 1e4 ? Math.round(v / 1e4).toLocaleString() + '만 달러' : Math.round(v).toLocaleString() + '달러'; };
+const lsPct = r => r / (1 + r); // 롱/숏 비율 → 롱 비중
+function splitBar(r, a = '롱', b = '숏') { const l = lsPct(r) * 100; return `<div class="split"><div class="l" style="width:${l}%">${a} ${l.toFixed(1)}%</div><div class="s" style="width:${100 - l}%">${b} ${(100 - l).toFixed(1)}%</div></div>`; }
+const kstH = ts => { const d = new Date(ts + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}시`; };
+function lineSvg(pts, fmt, ref) { // pts [[ts,v]]
+  if (pts.length < 2) return '';
+  const W = 600, H = 130, P = 6, vs = pts.map(p => p[1]), mn = Math.min(...vs, ref ?? Infinity), mx = Math.max(...vs, ref ?? -Infinity), sp = (mx - mn) || 1;
+  const x = i => P + i * (W - 2 * P - 60) / (pts.length - 1), y = v => P + (H - 2 * P - 16) * (1 - (v - mn) / sp);
+  let o = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`;
+  if (ref != null) o += `<line x1="${P}" x2="${W - 60}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--line)" stroke-dasharray="4 4"/>`;
+  o += `<polyline fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke" points="${pts.map((p, i) => `${x(i)},${y(p[1])}`).join(' ')}"/>`;
+  o += `<text x="${W - 56}" y="${y(vs[vs.length - 1]) + 4}" font-size="14" fill="currentColor">${fmt(vs[vs.length - 1])}</text>`;
+  o += `<text x="${P}" y="${H - 2}" font-size="13" fill="var(--mute)">${kstH(pts[0][0])}</text><text x="${W - 60}" y="${H - 2}" font-size="13" fill="var(--mute)" text-anchor="end">${kstH(pts[pts.length - 1][0])}</text></svg>`;
+  return o;
+}
+function liqSvg(rows) { // [[ts, long, short]] 최근 24시간, 숏 청산 위(빨강), 롱 청산 아래(파랑)
+  if (!rows.length) return '';
+  const W = 600, H = 150, mid = 70, mx = Math.max(...rows.map(r => Math.max(r[1], r[2])), 1), bw = (W - 10) / rows.length;
+  let o = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--line)"/>`;
+  rows.forEach((r, i) => { const hs = r[2] / mx * 62, hl = r[1] / mx * 62, xx = 5 + i * bw + bw * .15, w = bw * .7;
+    o += `<rect x="${xx}" y="${mid - hs}" width="${w}" height="${hs}" fill="#c84a31"><title>${kstH(r[0])} 숏 청산 ${usd(r[2])}</title></rect><rect x="${xx}" y="${mid}" width="${w}" height="${hl}" fill="#1261c4"><title>${kstH(r[0])} 롱 청산 ${usd(r[1])}</title></rect>`; });
+  o += `<text x="5" y="${H - 2}" font-size="13" fill="var(--mute)">${kstH(rows[0][0])}</text><text x="${W - 5}" y="${H - 2}" font-size="13" fill="var(--mute)" text-anchor="end">${kstH(rows[rows.length - 1][0])}</text></svg>`;
+  return o;
+}
+function renderFutures() {
+  const box = $('fuBox');
+  if (!FU) { box.innerHTML = '<div class="empty">선물 데이터를 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+  const F = FU, last = a => a[a.length - 1], ago = (a, h) => a[Math.max(0, a.length - 1 - h)];
+  const acc = last(F.acct), acc24 = ago(F.acct, 24), tA = last(F.topAcct), tP = last(F.topPos), tP24 = ago(F.topPos, 24);
+  const now = Date.now(), d24 = F.liq.filter(r => r[0] >= now - 24 * 3600e3);
+  const L24 = d24.reduce((a, r) => a + r[1], 0), S24 = d24.reduce((a, r) => a + r[2], 0);
+  const tk = F.taker.slice(-24), buy = tk.reduce((a, r) => a + r[2], 0), sell = tk.reduce((a, r) => a + r[1], 0), bp = buy / ((buy + sell) || 1);
+  const oiN = last(F.oi)[1], oi24 = ago(F.oi, 24)[1], oiCh = oiN / oi24 - 1, fr = F.funding.rate, chg = F.price / F.open24 - 1;
+  const accL = lsPct(acc[1]), accL24 = lsPct(acc24[1]), posL = lsPct(tP[1]), posL24 = lsPct(tP24[1]);
+  const pp = v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%p`;
+  const sum = [
+    `전체 계정 중 <b>${(accL * 100).toFixed(0)}%가 롱</b>이에요 (24시간 전보다 ${pp(accL - accL24)}). ${accL > .6 ? '사람 수로는 롱 쪽으로 많이 쏠려 있어요.' : accL < .4 ? '사람 수로는 숏 쪽으로 많이 쏠려 있어요.' : '롱·숏이 비교적 고르게 나뉘어 있어요.'}`,
+    `상위 트레이더의 <b>물량 기준으로는 롱 ${(posL * 100).toFixed(0)}% · 숏 ${(100 - posL * 100).toFixed(0)}%</b>예요.${(accL - .5) * (posL - .5) < 0 ? ' 개인 다수와 큰손 물량이 <b>반대 방향</b>이에요.' : ''}`,
+    `최근 24시간 청산은 <b>롱 ${usd(L24)}</b>, <b>숏 ${usd(S24)}</b>로 ${L24 > S24 * 1.3 ? '롱이 더 많이 청산됐어요 (가격이 내려가며 롱이 정리됨).' : S24 > L24 * 1.3 ? '숏이 더 많이 청산됐어요 (가격이 오르며 숏이 정리됨).' : '양쪽이 비슷했어요.'}`,
+    `미결제약정(열려 있는 포지션 총액)은 24시간 동안 <b>${pc(oiCh)}</b>, 펀딩비는 <b>${(fr * 100).toFixed(4)}%</b>(${fr > 0 ? '롱이 숏에게 지급 = 롱 우세' : fr < 0 ? '숏이 롱에게 지급 = 숏 우세' : '중립'})예요.`
+  ];
+  $('fuSub').textContent = `${F.at} 기준 · ${F.source} 공개 데이터 · 매시간 갱신. 바이낸스·바이비트는 데이터를 모으는 서버 위치에서 접속이 막혀 OKX만 보여 드려요.`;
+  box.innerHTML = `<div class="sum"><h3>한눈에 보기 · 비트코인 ${Math.round(F.price).toLocaleString()}달러 ${pc(chg)}</h3><ul>${sum.map(x => `<li>${x}</li>`).join('')}</ul></div>
+  <div class="fg">
+   <div class="fc"><h3>롱·숏 비율 (전체 계정 수)</h3>${splitBar(acc[1])}
+     <div class="row"><span>24시간 전 롱 ${(accL24 * 100).toFixed(1)}%</span><span>롱/숏 ${acc[1].toFixed(2)}배</span></div>
+     ${lineSvg(F.acct.map(r => [r[0], lsPct(r[1]) * 100]), v => v.toFixed(1) + '%', 50)}
+     <div class="sub">선: 최근 48시간 롱 비중, 점선 50%</div></div>
+   <div class="fc"><h3>상위 트레이더 (큰손)</h3>
+     <div class="row"><span>물량(포지션) 기준</span><span>24시간 전 롱 ${(posL24 * 100).toFixed(1)}%</span></div>${splitBar(tP[1])}
+     <div class="row" style="margin-top:8px"><span>계정 수 기준</span></div>${splitBar(tA[1])}
+     ${lineSvg(F.topPos.map(r => [r[0], lsPct(r[1]) * 100]), v => v.toFixed(1) + '%', 50)}
+     <div class="sub">선: 큰손 물량 기준 롱 비중 48시간. 계정 수보다 물량이 실제 돈의 방향에 가까워요.</div></div>
+   <div class="fc"><h3>청산 물량 (최근 24시간)</h3>
+     <div class="row"><span>롱 청산</span><span>숏 청산</span></div>
+     <div class="row"><b class="big dn">${usd(L24)}</b><b class="big up">${usd(S24)}</b></div>
+     ${liqSvg(F.liq.slice(-24))}
+     <div class="sub">시간별 막대: 위 빨강 = 숏 청산(가격 오를 때), 아래 파랑 = 롱 청산(가격 내릴 때)</div>
+     <h3 style="margin-top:12px">큰 청산 (24시간)</h3><ul class="biglist">${F.liqBig.slice(0, 6).map(b => `<li><span>${kstH(b[0])} · <b class="${b[1] === 'long' ? 'dn' : 'up'}">${b[1] === 'long' ? '롱' : '숏'}</b> · ${Math.round(b[3]).toLocaleString()}달러</span><b>${usd(b[2])}</b></li>`).join('')}</ul></div>
+   <div class="fc"><h3>시장가 매수·매도 (24시간)</h3>${splitBar(bp / (1 - bp), '매수', '매도')}
+     <div class="sub">빨강 = 시장가로 산 금액(${usd(buy)}), 파랑 = 시장가로 판 금액(${usd(sell)}). 급하게 사려는 쪽이 많을수록 빨강이 커져요.</div></div>
+   <div class="fc"><h3>미결제약정</h3><div class="big">${usd(oiN)}</div><div class="row"><span>24시간 변화</span><span>${pc(oiCh)}</span></div>
+     ${lineSvg(F.oi.map(r => [r[0], r[1] / 1e8]), v => v.toFixed(1) + '억$')}
+     <div class="sub">아직 정리되지 않은 선물 포지션 총액. 가격과 같이 늘면 새 돈이 들어오는 중이에요.</div></div>
+   <div class="fc"><h3>펀딩비</h3><div class="big ${fr > 0 ? 'up' : fr < 0 ? 'dn' : ''}">${(fr * 100).toFixed(4)}%</div>
+     <div class="row"><span>다음 정산</span><span>${kstH(F.funding.next)}</span></div>
+     ${lineSvg(F.fundHist.map(r => [r[0], r[1] * 100]), v => v.toFixed(3) + '%', 0)}
+     <div class="sub">8시간마다 정산. 플러스면 롱이 숏에게 내요(롱이 많다는 뜻). 최근 7일 흐름.</div></div>
+  </div>
+  <p class="note">참고용 통계예요. 롱·숏 쏠림은 반대로 움직이는 경우도 많아서 방향을 보장하지 않아요.</p>`;
+}
+let TSEL = null; let PK = null, pkShown = 15, STG = null, TEND = null, BIGP = [], BIGL = [];
+// ---------- 제외 코인 (사용자 요청 12/22): 이 휴대폰에 저장, 기본값 = 시총 아주 큰 코인 ----------
+function exclList() { try { const v = JSON.parse(localStorage.getItem('ub_excl')); if (Array.isArray(v)) return v; } catch (e) {} return BIGL.slice(); }
+function exclSave(v) { localStorage.setItem('ub_excl', JSON.stringify(v)); renderPicks(); }
+function isExcl(m) { return exclList().includes(m); }
+function pickList() {   // 후보 목록에서 제외 코인 빼고, 기본 제외였다가 사용자가 다시 넣은 코인은 점수대로 끼워 넣음 (선별 중일 때만)
+  const ex = exclList();
+  let L = (PK.picks || []).filter(x => !ex.includes(x.m));
+  if (PK.info?.mode !== 'final') { const back = BIGP.filter(x => !ex.includes(x.m)); if (back.length) L = L.concat(back).sort((a, b) => b.score - a.score); }
+  return L;
+}
+function renderExcl() {
+  const b = $('exclBody'); if (!b) return;
+  const ex = exclList(); $('exclN').textContent = `(${ex.length}개)`;
+  const opts = Object.keys(markets).filter(m => !ex.includes(m)).sort((a, c) => markets[a].name.localeCompare(markets[c].name, 'ko'));
+  b.innerHTML = `<p class="note">여기 있는 코인은 추천(🔥 급등 가능성 · 📈 오를 성향 · 종합 추천)에서 빠져요. ×를 누르면 다시 추천에 나와요. 이 휴대폰(브라우저)에 저장돼요. 휴대폰 알림은 기본 목록(시가총액 아주 큰 코인) 기준이에요.</p>
+    <div class="ex-chips">${ex.map(m => `<span class="chip ex-c">${esc(markets[m]?.name || m)} <small>${esc(m.slice(4))}</small><button data-rm="${esc(m)}" aria-label="빼기">×</button></span>`).join('') || '<span class="note">비어 있어요.</span>'}</div>
+    <div class="ex-add"><select id="exSel"><option value="">코인 고르기…</option>${opts.map(m => `<option value="${m}">${esc(markets[m].name)} (${m.slice(4)})</option>`).join('')}</select><button class="chip" id="exAdd">넣기</button></div>
+    <button class="chip ex-rs" id="exReset">기본 목록으로 되돌리기</button>`;
+}
+document.addEventListener('click', e => {
+  const ts = e.target.closest('[data-tsel]'); if (ts) { TSEL = TSEL === ts.dataset.tsel ? null : ts.dataset.tsel; renderTend(); return; }
+  const rm = e.target.closest('[data-rm]'); if (rm) { exclSave(exclList().filter(m => m !== rm.dataset.rm)); return; }
+  if (e.target.id === 'exAdd') { const m = $('exSel').value; if (m && !isExcl(m)) exclSave(exclList().concat(m)); return; }
+  if (e.target.id === 'exReset') { localStorage.removeItem('ub_excl'); renderPicks(); }
+});
+// 오를 성향 TOP 5: 크게 튀진 않아도 다음 날 오를 가능성이 높은 성향 (오를 확률 모델만, 큰 코인도 나옴)
+function renderTend() {
+  const box = $('tendBox'); if (!box) return;
+  const TL = (TEND || []).filter(x => !isExcl(x.m)).slice(0, 5);
+  if (!TL.length) { box.innerHTML = ''; return; }
+  if (!TL.some(x => x.m === TSEL)) TSEL = null;
+  const pc1 = v => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(1) + '%', cl = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  const cells = TL.map(x => { const t = tick[x.m] || {}, c = t.signed_change_rate;
+    return `<button class="tc${x.m === TSEL ? ' on' : ''}" data-tsel="${esc(x.m)}"><b>${esc(x.name)}</b><span class="tg">${x.gRate != null ? x.gRate.toFixed(0) + '%' : '-'}</span><small class="${cl(c)}">${pc1(c)}</small></button>`; }).join('');
+  let det = '';
+  const x = TL.find(x => x.m === TSEL);
+  if (x) { const t = tick[x.m] || {};
+    det = `<div class="tdet"><div class="stg-h"><h3 style="color:var(--ink)">${esc(x.name)}</h3><span>${esc(x.m.slice(4))}</span></div>
+      <div class="sim"><div><b>${x.gRate != null ? x.gRate.toFixed(0) + '%' : '-'}</b><span>과거 비슷한 코인이 다음 날 오른 비율 (전체 45%)</span></div>
+      <div><b>${x.up != null ? (x.up * 100).toFixed(1) + '%' : '-'}</b><span>다음 날 +20% 급등 확률 (전체 1.9%)</span></div>
+      <div><b>${t.acc_trade_price_24h ? won(t.acc_trade_price_24h) : '-'}</b><span>24시간 거래대금${x.ratio ? ` · 평소 ${x.ratio.toFixed(1)}배` : ''}</span></div>
+      <div><b class="${cl(t.signed_change_rate)}">${pc1(t.signed_change_rate)}</b><span>오늘 가격 (${t.trade_price != null ? t.trade_price.toLocaleString() : '-'}원)</span></div></div>
+      ${(x.why || []).length ? `<p class="note">이유: ${esc(x.why.slice(0, 5).join(' · '))}</p>` : ''}
+      <button class="chip" onclick="openCoin('${x.m}')">차트 보기</button></div>`; }
+  box.innerHTML = `<div class="box tnd"><div class="stg-h"><h3>📈 오를 성향 TOP 5</h3><span>칸을 누르면 자세히</span></div><div class="tcs">${cells}</div>${det}
+    <p class="note">%는 과거 비슷한 코인이 다음 날 오른 비율, 아래는 오늘 가격 변화예요. 급등보다는 <b>꾸준히 오를 성향</b>이고, '제외 코인' 목록에 있는 코인은 빼요.</p></div>`;
+}
+// 매일 아침 8시 50분쯤 고르는 '급등 가능성 매우 강한 코인' (site/strong.py)
+function renderStrong() {
+  const box = $('strongBox'); if (!box) return;
+  let S = STG; if (!S) { box.innerHTML = ''; return; }
+  const T = S.tier || {}, ts = T.strong || {}, tu = T.sure || {};
+  const head = `<div class="stg-h"><h3>🔥 급등 가능성 매우 강한 코인</h3><span>${esc(S.at)} 기준${S.early ? ' (미리보기)' : ''}</span></div>`;
+  const foot = `<p class="note">크게 오를 가능성만큼 크게 떨어질 위험도 커요. 손절 기준을 먼저 정하세요.</p><details><summary class="note">어떻게 고르나요? (과거 결과)</summary><p class="note">업비트는 매일 아침 9시에 하루가 바뀌어요. 그 직전(8시 50분쯤) 오늘 하루 기록을 보고, 내일 아침 9시까지 사이에 한 번이라도 지금보다 20% 넘게 오를 확률을 계산해요. 확률 ${Math.round((ts.p || .2) * 100)}% 이상만 보여 줘요 (최대 5개). 이름 옆 <span class="yu">유</span>는 업비트 유의 종목이라 더 위험해요.<br><b>과거에 실제로 어땠나</b> (2024년~): 이 정도 확률이 나온 코인 100개 중 약 ${Math.round(ts.up)}개가 실제로 20% 넘게 올랐어요 (아무 코인은 2개꼴). 대신 약 ${Math.round(ts.dn)}개는 15% 넘게 떨어졌어요.<br><b>확신</b> 표시는 확률이 ${Math.round((tu.p || .35) * 100)}% 넘는 코인이에요. 열 번 중 서너 번은 크게 올랐지만, 비슷하게 크게 떨어지기도 했어요. 이런 코인이 나오면 휴대폰으로 알려 드려요.</p></details>`;
+  const IN = S.intra || {}, il = (IN.list || []).filter(x => !isExcl(x.m)), R = IN.res || {};
+  S = Object.assign({}, S, { list: (S.list || []).filter(x => !isExcl(x.m)).slice(0, 5) });
+  const chg = (m, p0) => { const now = (tick[m] || {}).trade_price, ch = now && p0 ? now / p0 - 1 : null;
+    return `<b class="${ch > 0 ? 'up' : ch < 0 ? 'dn' : ''}">${ch == null ? '-' : (ch > 0 ? '+' : '') + (ch * 100).toFixed(1) + '%'}</b>`; };
+  const intra = `<div class="stg-sub">⚡ 장중 신호 <span>매시간 확인 · 확률 40% 이상(매우 강함)으로 새로 올라온 코인만 · 과거 이 수준은 급등 35.6% · 급락 33.3%</span></div>` + (il.length ? il.slice().reverse().map(x => `<div class="stg-i sure" onclick="openCoin('${x.m}')"><div class="stg-n">${esc(x.name)}${coinBadge(x.m)} <em>${esc(x.t)}</em></div>
+      <div class="stg-p"><b>${(x.p * 100).toFixed(1)}%</b><span>다음 날 +20% 확률</span></div>
+      <div class="stg-c">${chg(x.m, x.price)}<span>잡힌 뒤 가격</span></div></div>`).join('') : '<div class="empty">오늘은 아직 장중 신호가 없어요.</div>')
+    + `<p class="note">장중 신호는 하루 중간에 '지금 같은 속도면 오늘 하루가 이렇게 끝나겠다'고 가정해서 계산해요. 그래서 아침 계산보다 덜 정확할 수 있어요. 아직 실제 결과를 모으는 중이에요${R.n ? `: 지금까지 ${R.n}번 중 +20% 도달 ${R.hit}번, -15% 하락 ${R.crash}번` : ''}. 낮 12시 전엔 안 봐요.</p>`;
+  if (!(S.list || []).length) { box.innerHTML = `<div class="box stg">${head}<div class="empty">오늘 아침엔 확률 ${Math.round((ts.p || .2) * 100)}%를 넘는 코인이 없어요. 억지로 고르지 않았어요.</div>${intra}${foot}</div>`; return; }
+  const rows = S.list.map(x => {
+    const now = (tick[x.m] || {}).trade_price, ch = now && x.price ? now / x.price - 1 : null;
+    return `<div class="stg-i${x.sure ? ' sure' : ''}" onclick="openCoin('${x.m}')"><div class="stg-n">${esc(x.name)}${coinBadge(x.m)}${x.sure ? ' <em>확신</em>' : ''}</div>
+      <div class="stg-p"><b>${(x.p * 100).toFixed(1)}%</b><span>다음 날 +20% 확률</span></div>
+      <div class="stg-c"><b class="${ch > 0 ? 'up' : ch < 0 ? 'dn' : ''}">${ch == null ? '-' : (ch > 0 ? '+' : '') + (ch * 100).toFixed(1) + '%'}</b><span>고른 뒤 가격</span></div></div>`;
+  }).join('');
+  box.innerHTML = `<div class="box stg">${head}${rows}${intra}${foot}</div>`;
+}
+function renderMood() {
+  const el = $('mood'); if (!el) return;
+  const parts = [];
+  if (FU && FU.acct?.length) { const F = FU, l = F.acct[F.acct.length - 1][1], lp = l / (1 + l), now = Date.now();
+    const d24 = F.liq.filter(r => r[0] >= now - 864e5), L = d24.reduce((a, r) => a + r[1], 0), S = d24.reduce((a, r) => a + r[2], 0), ch = F.price / F.open24 - 1;
+    parts.push(`비트코인 ${Math.round(F.price).toLocaleString()}달러 <b class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}%</b>`);
+    parts.push(`선물 계정 <b>롱 ${(lp * 100).toFixed(0)}%</b>`);
+    parts.push(`24시간 청산 ${L > S * 1.3 ? '<b class="dn">롱이 더 많음</b>' : S > L * 1.3 ? '<b class="up">숏이 더 많음</b>' : '비슷'}`); }
+  if (rows.length) { const tv = rows.reduce((a, r) => a + r.v24, 0), ta = rows.reduce((a, r) => a + (r.avg7 || 0), 0); if (ta) parts.push(`업비트 전체 거래대금 평소의 <b>${(tv / ta).toFixed(2)}배</b>`); }
+  el.innerHTML = parts.length ? '시장 분위기 · ' + parts.join(' · ') : ''; el.hidden = !parts.length;
+}
+function d5Row(p) {
+  const d = p.d5 || []; if (d.length < 2) return '';
+  const cells = d.slice(1).map((x, i) => { const pv = d[i][1], ch = pv ? x[1] / pv - 1 : null;
+    return `<div><em>${x[0].slice(5).replace('-', '/')}</em><b>${won(x[1])}</b>${ch == null ? '' : `<span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${Math.round(ch * 100)}%</span>`}</div>`; }).join('');
+  return `<div class="pk-5"><div class="pk-5h">최근 5일 거래대금${p.r5 ? ` · 그 전 20일 평균의 <b>${p.r5.toFixed(1)}배</b>` : ''}${p.up5 != null ? ` · ${p.up5}일 증가` : ''}</div><div class="pk-5g">${cells}</div></div>`;
+}
+function renderPicks() {
+  renderMood(); renderStrong(); renderTend(); renderExcl();
+  const box = $('pickBox');
+  if (!PK) { box.innerHTML = '<div class="empty">후보는 매시간 자동으로 계산돼요. 잠시 뒤 다시 열어 주세요.</div>'; $('pickMore').hidden = true; return; }
+  const list = pickList();
+  if (!list.length) { box.innerHTML = '<div class="empty">지금은 조건에 맞는 후보가 없어요.</div>'; return; }
+  const top = list[0], I = PK.info || {}, md = d => d ? `${+d.slice(5, 7)}월 ${+d.slice(8)}일` : '';
+  $('headline').textContent = I.mode === 'draft' ? `${md(I.d)} 후보 선별 중: 1번 ${top.name}` : `오늘의 1번 후보: ${top.name}`;
+  const st = $('pickSt'); st.hidden = !I.mode;
+  if (I.mode === 'final') st.innerHTML = `<b>${md(I.d)} 확정 후보</b> (${esc(I.at)} 확정) · 오후 5시까지 그대로 유지돼요. 오후 5시부터 다음 날 후보를 매시간 다시 고르고, 다음 날 오전 8시 반쯤(9시 일봉 마감 직전) 확정해요.`;
+  else if (I.mode === 'draft') st.innerHTML = `<b>${md(I.d)} 후보 선별 중</b> · ${esc(I.at)} 기준 (${I.n || 1}번째 갱신) · 다음 날 오전 8시 반까지 매시간 다시 골라요. ▲▼는 지난 갱신보다 순위가 오르고 내린 거예요.`;
+  const mv = p => { if (I.mode !== 'draft') return ''; if (p.isNew) return '<span class="pk-mv new">새로</span>';
+    if (p.prevRank == null) return ''; const d = p.prevRank - (list.indexOf(p) + 1);
+    return d > 0 ? `<span class="pk-mv up">▲${d}</span>` : d < 0 ? `<span class="pk-mv dn">▼${-d}</span>` : ''; };
+  box.innerHTML = `<div class="pk-list">${list.slice(0, pkShown).map((p, i) => `<article class="pk" data-m="${esc(p.m)}">
+    <div class="pk-h"><span class="n">${i + 1}</span><b>${esc(p.name)}</b>${coinStarTxt(p.m)}<span class="sym">${esc(p.m.slice(4))}</span>${mv(p)}<span class="sc">${Math.round(p.score)}점</span></div>
+    <div class="pk-bar"><i style="width:${Math.max(3, p.score)}%"></i></div>
+    <div class="pk-k"><div><b>${won(tick[p.m]?.acc_trade_price_24h ?? p.v24)}</b><span>24시간 거래대금</span></div><div><b>${p.ratio ? p.ratio.toFixed(1) + '배' : '-'}</b><span>평소 대비</span></div>
+      <div><b>${p.hour ? p.hour.toFixed(1) + '배' : '-'}</b><span>최근 1시간</span></div><div><b>${pc(tick[p.m]?.signed_change_rate ?? p.chg)}</b><span>24시간 가격</span></div></div>
+    ${d5Row(p)}
+    ${p.since != null ? `<div class="pk-since">확정 때(${esc(p.price.toLocaleString())}원)보다 지금 <b class="${p.since >= 0 ? 'up' : 'dn'}">${pc(p.since)}</b></div>` : ''}
+    <p>고른 이유: ${esc((p.why || []).join(' · ') || '-')}</p>${(p.caution || []).map(c => `<p class="cau">주의: ${esc(c)}</p>`).join('')}</article>`).join('')}</div>`;
+  $('pickMore').hidden = list.length <= pkShown; $('pickMore').textContent = `후보 더 보기 (${list.length - pkShown}개)`;
+  renderPast();
+  // 성적표
+  const S = PK.sim, p2 = v => v == null ? '-' : pc(v, 2);
+  const pc1 = v => (v * 100).toFixed(1) + '%', sg2 = v => (v > 0 ? '+' : '') + (v * 100).toFixed(2) + '%';
+  $('simBox').innerHTML = S && S.mix ? `<h3 style="margin:8px 0 4px">① 과거 시험</h3><p class="note">2024년부터 지금까지 <b>매일 점수 상위 15개를 샀다면</b> 다음 날(아침 9시 → 다음 날 아침 9시) 어떻게 됐는지예요. (모델은 2023년까지 데이터로만 배워서, 이 기간은 처음 보는 시험이에요)</p>
+    <table class="sg-t"><thead><tr><th style="width:34%"></th><th>+20% 급등</th><th>-15% 급락</th><th>오른 비율</th><th>종가 평균</th></tr></thead><tbody>
+    <tr><td><b>종합 추천</b></td><td class="h2">${pc1(S.mix.up)}</td><td>${pc1(S.mix.dn)}</td><td class="h2">${pc1(S.mix.rise)}</td><td>${sg2(S.mix.cl)}</td></tr>
+    <tr><td>급등 확률만</td><td>${pc1(S.mix.surgeOnly[0])}</td><td>${pc1(S.mix.surgeOnly[1])}</td><td>${pc1(S.mix.surgeOnly[2])}</td><td>${sg2(S.mix.surgeOnly[3])}</td></tr>
+    <tr><td>오를 성향만</td><td>${pc1(S.mix.riseOnly[0])}</td><td>${pc1(S.mix.riseOnly[1])}</td><td>${pc1(S.mix.riseOnly[2])}</td><td>${sg2(S.mix.riseOnly[3])}</td></tr>
+    <tr><td>전체 코인</td><td>${pc1(S.mix.upAll)}</td><td>${pc1(S.mix.dnAll)}</td><td>${pc1(S.mix.riseAll)}</td><td>${sg2(S.mix.clAll)}</td></tr></tbody></table>
+    <p class="note"><b>쉽게 말하면</b>: 종합 추천 코인 100개마다 약 3개가 하루에 +20% 넘게 올랐어요 (아무 코인이나 고르면 2개). 대신 약 2개는 -15% 넘게 빠졌어요. 다음 날 오른 코인 비율은 46%로 전체(45%)보다 조금 높아요.</p>` : S ? `<p class="note">같은 방식(하루 단위로 알 수 있는 5일 거래 흐름·거래량·순위·연속 증가·가격만 사용)으로 지난 ${S.days}일 동안 매일 15개를 골랐다면, 다음 날 결과는 이랬어요.</p>
+    <div class="sim"><div><b>${p2(S.pick1)}</b><span>후보 15개 다음 날 평균</span></div><div><b>${p2(S.all1)}</b><span>전체 코인 평균</span></div><div><b>${p2(S.boom1)}</b><span>거래량 10배 폭발 코인</span></div>
+    <div><b>${Math.round(S.pickWin1 * 100)}%</b><span>후보가 다음 날 오른 비율</span></div><div><b>${Math.round(S.allWin1 * 100)}%</b><span>전체 코인 오른 비율</span></div><div><b>${Math.round(S.beat1 * 100)}%</b><span>후보가 시장보다 나았던 날</span></div></div>
+    <p class="note">${S.pick1 > S.all1 ? '후보가 시장 평균보다 조금 나았지만' : '후보가 시장 평균보다 나은 편은 아니었고'}, 오를 확률을 크게 높여 주지는 못했어요. 거래량이 폭발한 코인을 바로 따라가는 건 평균적으로 손해였어요. 점수는 "살펴볼 순서"로 쓰고, 뉴스와 차트를 같이 확인해 주세요.</p>` : '';
+  const R = PK.record || [], LN = PK.learn || {};
+  $('recBox').innerHTML = `<h3 style="margin:16px 0 4px">② 실제 기록 (최근 7일)</h3><p class="note">날짜를 누르면 그날 아침 확정된 15개가 보여요.<br>· <b>✓</b> = 확정 때부터 오후 5시까지 <b>올랐음</b>, <b>✗</b> = 내렸음<br>· <b>그날</b> = 다음 날 아침 9시까지 몇 % 움직였나 · <b>3일</b> = 3일 뒤 · <b>지금</b> = 지금 가격 기준<br>· 오른쪽 괄호 (시장 …%) = 같은 기간 전체 코인 평균</p>` +
+    (R.length ? R.map(r => { const ev = (LN.days || []).find(x => x.d === r.d); return `<details class="rec"><summary><span>${r.d.slice(5).replace('-', '/')} 후보 ${r.items.length}개${ev ? ` · <b class="ok">맞춤 ${ev.hit}</b>/${ev.n}` : ''}</span><span>${r.avg1 != null ? '그날 ' + p2(r.avg1) + (r.mkt1 != null ? ` (시장 ${p2(r.mkt1)})` : '') : '지금까지 ' + p2(r.avgNow)}${r.avg3 != null ? ' · 3일 ' + p2(r.avg3) : ''}</span></summary>
+      <ul>${r.items.map((i, k) => (i.rank = k + 1, i)).map(i => `<li><span><span class="rn">${i.rank || ''}</span>${ev && ev.items[i.m] != null ? (ev.items[i.m] > 0 ? '<span class="ok">✓</span> ' : '<span class="no">✗</span> ') : ''}${esc(i.name)} · ${Math.round(i.score)}점</span><span>${[ev && ev.items[i.m] != null ? '8시→5시 ' + p2(ev.items[i.m]) : '', i.r1 != null ? '그날 ' + p2(i.r1) : '', i.r3 != null ? '3일 ' + p2(i.r3) : '', '지금 ' + p2(i.now)].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>${ev ? `<p class="note">오전 8시→오후 5시: 후보 평균 ${p2(ev.avg)}, 같은 시간 전체 코인 평균 ${p2(ev.mkt)} · 시장보다 나은 후보 ${ev.beat}개</p>` : ''}</details>`; }).join('') : '<div class="empty">아직 기록이 없어요</div>');
+  renderLearn();
+}
+// 지난 7일 후보: 확정 때 → 지금 가격·거래대금, 날마다 흐름, 지금 시점의 관점 (가격·거래대금은 실시간)
+// 지난 7일 후보: 날짜는 가로, 순위는 세로. 칸마다 확정 때 → 지금 가격·거래대금 변화와 관점 (실시간)
+function pastView(m, p, v) {
+  if (markets[m]?.warn) return ['dn', '유의 종목'];
+  if (p == null) return ['', '-'];
+  if (p >= .05) return ['up', v == null || v >= 0 ? '힘 이어짐' : '힘 빠짐'];
+  if (p <= -.05) return ['dn', v != null && v >= 0 ? '매도 많음' : '관심 식음'];
+  return ['', v != null && v >= .3 ? '지켜볼 만' : '옆걸음'];
+}
+// 지난 7일 후보: 날짜마다 지켜볼 만한 5개만 먼저 보여 주고, 날짜를 누르면 15개 전부 (사용자 요청 12/22)
+const PAST_OPEN = new Set();
+const VIEW_PT = { '힘 이어짐': 3, '지켜볼 만': 2.5, '옆걸음': 1, '힘 빠짐': 1, '매도 많음': 0, '관심 식음': -1, '유의 종목': -9, '-': -2 };
+function watchPt(c, inNow) {   // 지켜볼 만한 정도: 관점 + 지금도 후보인지 + 거래대금 변화 + 가격 변화
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x || 0));
+  return (VIEW_PT[c.vw[1]] ?? 0) + (inNow ? 1 : 0) + .3 * cl(c.v, -1, 3) + 2 * cl(c.p, -.3, .3);
+}
+function renderPast() {
+  const box = $('pastBox'); if (!box) return;
+  const R = ((PK && PK.record) || []).slice(0, 7); if (!R.length) { box.innerHTML = ''; return; }
+  const cur = pickList().slice(0, 15).map(x => x.m), btcNow = tick['KRW-BTC']?.trade_price;
+  const btcOpen = d => { const x = (cand['KRW-BTC'] || []).find(r => r[0] === d) || (LIVE['KRW-BTC'] && LIVE['KRW-BTC'][0] === d ? LIVE['KRW-BTC'] : null); return x ? x[3] : null; };
+  const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, pct = v => v == null ? '-' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
+  const cols = R.map(r => {
+    const cells = r.items.map(i => { const t = tick[i.m] || {}; const p = t.trade_price && i.entry ? t.trade_price / i.entry - 1 : null;
+      const v = i.v0 && t.acc_trade_price_24h ? t.acc_trade_price_24h / i.v0 - 1 : null; return { i, p, v, vw: pastView(i.m, p, v) }; });
+    cells.forEach((c, k) => { c.rk = k + 1; c.w = watchPt(c, cur.includes(c.i.m) && r.d !== PK.info?.d); });
+    const top = cells.slice().sort((a, b) => b.w - a.w).slice(0, 5), rest = cells.filter(c => !top.includes(c));
+    const ps = cells.map(c => c.p).filter(x => x != null), b0 = btcOpen(r.d);
+    return { d: r.d, cells, show: PAST_OPEN.has(r.d) ? top.concat(rest) : top, open: PAST_OPEN.has(r.d), avg: ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null, ups: ps.filter(x => x > 0).length, n: ps.length, bp: b0 && btcNow ? btcNow / b0 - 1 : null };
+  });
+  const rows = Math.max(...cols.map(c => c.show.length));
+  let h = `<div class="past-h"><h3>지난 7일 후보, 지금은?</h3><span>옆으로 밀어 보세요 · 실시간</span></div><p class="note" style="margin:0 2px 6px">날짜마다 15개 중 <b>지켜볼 만한 5개</b>만 보여요. 날짜를 누르면 나머지 10개도 보여요.</p><div class="pm"><table class="pm-t"><thead><tr><th class="rk"></th>` +
+    cols.map(c => `<th class="pd" data-d="${c.d}"><b>${md(c.d)} 확정</b><u>${c.open ? '▲ 5개만 보기' : '▼ 15개 다 보기'}</u><span class="${c.avg > 0 ? 'up' : c.avg < 0 ? 'dn' : ''}">평균 ${pct(c.avg)}</span><small>${c.ups}/${c.n}개 오름</small>${c.bp != null ? `<small>비트코인 ${pct(c.bp)}</small>` : ''}</th>`).join('') + '</tr></thead><tbody>';
+  for (let k = 0; k < rows; k++) {
+    if (k === 5) h += `<tr><td class="rk"></td>${cols.map(c => c.open ? '<td class="pm-sep">나머지 10개 (원래 순위 순)</td>' : '<td class="pm-gap"></td>').join('')}</tr>`;
+    h += `<tr><td class="rk">${k < 5 ? k + 1 : ''}</td>` + cols.map(c => { const x = c.show[k]; if (!x) return '<td class="pm-gap"></td>';
+      const { i, p, v, vw } = x, ci = cur.indexOf(i.m);
+      return `<td class="pc ${p > 0 ? 'bu' : p < 0 ? 'bd' : ''}" data-m="${esc(i.m)}"><small class="ork">원래 ${x.rk}위</small><b>${esc(i.name)}</b><span class="${p > 0 ? 'up' : p < 0 ? 'dn' : ''}">${pct(p)}</span><small>거래 ${v == null ? '-' : (v > 0 ? '+' : '') + Math.round(v * 100) + '%'}</small><i class="${vw[0]}">${vw[1]}</i>${ci >= 0 && c.d !== PK.info?.d ? `<em>지금 ${ci + 1}위</em>` : ''}</td>`; }).join('') + '</tr>';
+  }
+  h += `</tbody></table></div><p class="note" style="margin:4px 2px 14px">칸 보는 법: 추천했을 때보다 지금 가격이 몇 % 변했는지, 거래가 얼마나 늘었는지, 그리고 지금 상태 한 줄 평이에요. 힘 이어짐 = 오르고 거래도 늘어남, 힘 빠짐 = 올랐지만 거래 줄어듦, 매도 많음 = 거래 늘며 내림, 관심 식음 = 내리고 거래 줄어듦, 지켜볼 만 = 가격 비슷·거래 늘어남. 지켜볼 만한 5개 = 관점(힘 이어짐·지켜볼 만 우선) + 지금도 후보인지 + 거래대금·가격 변화로 골라요. 7일이 지나면 지워져요. 칸을 누르면 차트가 열려요.</p>`;
+  const sx = box.querySelector('.pm')?.scrollLeft || 0;
+  box.innerHTML = h; const pm = box.querySelector('.pm'); if (pm) pm.scrollLeft = sx;
+}
+$('pastBox').addEventListener('click', e => { const hd = e.target.closest('th[data-d]');
+  if (hd) { const d = hd.dataset.d; PAST_OPEN.has(d) ? PAST_OPEN.delete(d) : PAST_OPEN.add(d); renderPast(); return; }
+  const r = e.target.closest('td[data-m]'); if (r) openCoin(r.dataset.m); });
+// ---------- 급등 분석 탭 ----------
+let SG = null;
+function render20() {
+  const Z = SG.s20; if (!Z) return '<div class="empty">급등 가능성 자료는 다음 갱신 때 나와요.</div>';
+  const B = Z.base, BC = Z.bycount, md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, nd = d => md(new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10));
+  const f1 = v => v == null ? '-' : `${(+v).toFixed(1)}%`, sg = v => v == null ? '-' : `${v > 0 ? '+' : ''}${(+v).toFixed(1)}%`;
+  let h = `<div class="sg-state on"><b>급등 = 하루(오전 9시~다음 날 9시) 중 가격이 전날보다 +20% 이상 올라간 날</b><br>
+    2017~2026년 업비트 코인 전부를 보면 이런 날은 평소에 <b>${f1(B.new[2])}</b>(2024년 이후, 100번 중 2번꼴)뿐이에요. 그런데 급등 <b>전날</b> 자주 보이던 신호 9가지가 있었고, 신호가 많이 켜진 코인일수록 다음 날 급등한 비율이 확실히 높았어요.</div>`;
+  // 목록
+  h += `<h3>${nd(Z.day)} 오전 9시 마감 기준, 신호가 많이 켜진 코인</h3><p class="note">크게 오르기 전날 자주 보이던 신호가 몇 개 켜졌는지로 줄 세웠어요 (하루 한 번, 아침 9시 뒤 바뀜). "급등"은 과거에 신호 수가 같았던 코인이 다음 날 20% 넘게 오른 비율, "급락"은 15% 넘게 떨어진 비율, "마감"은 다음 날 마지막 가격의 평균 변화예요. <b>급등과 급락이 같이 늘어나서</b> 신호가 많다고 무조건 좋은 건 아니에요.</p>`;
+  const SHORT = { chg1: '어제 +5%↑', chg7: '7일 +15%↑', vr: '거래 2배↑', wick: '윗꼬리', mkt: '시장 급등 많음', big2: '30일 급등 2번+', big1: '30일 급등', range: '출렁임 큼', v5: '5일 거래 2배↑' };
+  h += (Z.list || []).slice(0, 10).map(x => { const t = tick[x.m], lv = LIVE[x.m]; const r = t && x.c ? t.trade_price / x.c - 1 : null; const hi = lv && x.c && lv[0] > Z.day ? lv[4] / x.c - 1 : null; const st = x.stat;
+    return `<div class="sg-coin" data-m="${esc(x.m)}" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${esc(x.name)}</b>${coinStarTxt(x.m)}<small>신호 <b>${x.n}</b>/9 · 오늘 지금 ${pc(r)}${hi != null ? ` · 오늘 최고 ${pc(hi)}${hi >= .2 ? ' 🔥' : ''}` : ''}</small></span>
+      <span style="text-align:right;white-space:nowrap"><b class="up">급등 ${f1(st.new[2])}</b><small>급락 ${f1(st.dn15)} · 마감 ${sg(st.avg)}</small></span></div>
+      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${x.sig.filter(k => !(k === 'big1' && x.sig.includes('big2'))).map(k => `<span class="chip" style="cursor:inherit;white-space:nowrap;min-height:0;padding:2px 8px;font-size:12px">${SHORT[k] || k}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">오늘은 신호가 많이 켜진 코인이 없어요.</div>';
+  // 실제 성과
+  const T = Z.tot || {}, tr = Z.track || [];
+  h += `<h3>실제로 맞았나? (최근 30일)</h3><p class="note">매일 신호가 가장 많은 10개를 골랐다면, 다음 날 +20% 넘게 오르거나 -15% 넘게 빠진 코인이 몇 개였는지예요 (처음 30일은 같은 방식으로 지난 데이터를 채웠고, 이제 매일 쌓여요).</p>
+    <table class="sg-t"><thead><tr><th style="width:34%"></th><th>고른 10개</th><th>같은 날 전체 코인</th></tr></thead><tbody>
+      <tr><td>다음 날 +20% 급등</td><td class="h3">${T.n ? f1(T.hit / T.n * 100) : '-'}<br><small>${T.hit || 0}/${T.n || 0}</small></td><td>${T.alln ? f1(T.allh / T.alln * 100) : '-'}</td></tr>
+      <tr><td>다음 날 -15% 급락</td><td class="c3">${T.n ? f1(T.crash / T.n * 100) : '-'}<br><small>${T.crash || 0}/${T.n || 0}</small></td><td>${T.alln ? f1(T.alll / T.alln * 100) : '-'}</td></tr></tbody></table>
+    ${T.n && T.alln ? `<p class="note">최근 30일은 시장 전체에 급등이 많았던 때라 같은 기간 전체 코인과 비교해야 공정해요. 고른 코인은 급등이 <b>${(T.hit / T.n / (T.allh / T.alln)).toFixed(1)}배</b> 많았지만, 급락도 <b>${T.alll ? (T.crash / T.n / (T.alll / T.alln)).toFixed(1) : '-'}배</b> 많았어요. 크게 움직이는 코인을 잘 고른다는 뜻이에요.</p>` : ''}`;
+  if (tr.length) h += `<table class="sg-t"><thead><tr><th style="width:22%">고른 날</th><th style="width:16%">급등</th><th style="width:16%">급락</th><th>급등한 코인 (그날 최고)</th></tr></thead><tbody>${tr.slice(0, 10).map(t => `<tr><td>${md(t.d)}${t.done ? '' : ' <small>진행 중</small>'}</td><td class="${t.hit ? 'h2' : ''}">${t.hit}/${t.items.length}</td><td class="${t.crash ? 'c2' : ''}">${t.crash ?? 0}</td><td style="text-align:left;font-size:12px">${t.items.filter(i => i.hi >= .2).map(i => esc(markets[i.m]?.name || i.m) + ' ' + sg(i.hi * 100)).join(', ') || '-'}</td></tr>`).join('')}</tbody></table>`;
+  // 근거 1: 신호 수별
+  h += `<h3>근거 ① 신호 수에 따라 다음 날 결과</h3><p class="note">2017~2026년 모든 코인·모든 날을 신호 수로 나눠 본 결과예요. 옛날과 최근 모두 같은 방향이라 우연은 아니에요.</p>
+    <table class="sg-t"><thead><tr><th>신호</th><th>급등<br>~2023</th><th>급등<br>2024~</th><th>급락<br>2024~</th><th>마감<br>2024~</th><th>사례</th></tr></thead><tbody>${Object.keys(BC).map(n => { const b = BC[n]; const cl = v => v >= 10 ? 'h3' : v >= 4 ? 'h2' : '';
+      return `<tr><td>${n}개</td><td class="${cl(b.old[2])}">${f1(b.old[2])}</td><td class="${cl(b.new[2])}">${f1(b.new[2])}</td><td class="${b.dn15 >= 10 ? 'c3' : b.dn15 >= 3 ? 'c2' : ''}">${f1(b.dn15)}</td><td>${sg(b.avg)}</td><td>${(b.old[0] + b.new[0]).toLocaleString()}</td></tr>`; }).join('')}</tbody></table>`;
+  // 근거 2: 신호별
+  h += `<h3>근거 ② 신호 9가지와 각각의 힘</h3><p class="note">위 목록의 짧은 이름: ${(Z.signals || []).map(([k, t]) => `<b>${SHORT[k]}</b> = ${esc(t)}`).join(' · ')}</p><p class="note">신호 하나만 켜졌을 때 다음 날 급등 비율이 평소의 몇 배였는지예요 (2024년 이후 기준, 평소 ${f1(B.new[2])}). 신호끼리 겹치니 더하거나 곱하면 안 돼요.</p>
+    <table class="sg-t"><thead><tr><th style="width:58%">신호</th><th>~2023</th><th>2024~</th></tr></thead><tbody>${(Z.signals || []).map(([k, t, st]) => `<tr><td style="font-weight:400">${esc(t)}</td><td>${(st.old[2] / B.old[2]).toFixed(1)}배</td><td class="h2">${(st.new[2] / B.new[2]).toFixed(1)}배<br><small>${f1(st.new[2])}</small></td></tr>`).join('')}</tbody></table>
+    <p class="note"><b>쉽게 말하면 이미 움직이기 시작한 코인이 다음 날 또 크게 움직일 가능성이 높아요.</b> 예: 어제 올랐다, 일주일 동안 올랐다, 거래가 늘었다, 최근에도 크게 오른 적이 있다, 하루 위아래 폭이 크다. 다만 위로도 아래로도 크게 움직여서, 신호 8개 이상이면 급등만큼 급락도 많고 마감 평균은 마이너스예요. 살 거라면 손절 기준을 먼저 정하세요.</p>
+    <p class="note">주의: 상장폐지된 코인은 업비트 자료가 없어 빠져 있어요. 투자 권유가 아니에요.</p>`;
+  return h;
+}
+function renderCalm() {
+  if (!SG) { return ''; }
+  const S = SG.stats || {}, B = SG.btc, T = SG.tot || {}, p1 = v => v == null ? '-' : pc(v, 1), pp = v => v == null ? '-' : `${v > 0 ? '+' : ''}${(+v).toFixed(1)}%`;
+  const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  let h = `<div class="sg-state on"><b>찾은 기준: "조용히 고점 근처까지 올라온 코인"</b><br>아래 3가지를 모두 만족하면 <b>신호</b>예요 (매일 오전 9시 일봉 마감 기준).<br>
+    ① 최근 30일 최고가에서 <b>5% 안쪽</b>까지 올라옴<br>② 최근 90일 최고가에서 <b>12% 안쪽</b>까지 올라옴<br>③ 그 30일 동안 <b>하루에 15% 넘게 튄 날이 없음</b> (천천히 올라옴)<br>
+    <small>하루 거래대금 5억 이상, 상장 60일 넘은 코인만</small></div>
+  <p class="note"><b>예시</b>: 30일 최고가 1,000원, 90일 최고가 1,050원인 코인이 오늘 960원에 마감 → 30일 최고가보다 -4%, 90일 최고가보다 -8.6%, 급등한 날 없음 → 신호.<br>
+  <b>숫자 읽는 법</b>: 신호가 나온 다음 날 아침에 사서 5일 뒤 판다고 계산해요. "평균"은 그런 경우들의 평균 결과, "시장"은 같은 날 아무 코인이나 샀을 때 평균이에요.<br>
+  <b>근거</b>: 업비트 ${esc(S.range || '2017~2026')} 코인 ${S.coins || 283}개 일봉으로 3,000가지 넘는 조건을 시험했는데, 2017~2023년과 2024년 이후 <b>두 기간 모두</b> 시장보다 나았던 건 이 기준이었어요 (5일에 약 1%p).</p>`;
+  // 지금 상태
+  const bull = B && B.ma50 > 0;
+  h += `<h3>오늘 신호 코인 (${SG.day ? md(new Date(Date.parse(SG.day + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)) + ' 오전 9시' : '-'} 마감 기준)</h3>`;
+  if (B) h += `<div class="sg-state ${bull ? 'on' : 'off'}">비트코인이 50일 평균보다 <b>${pp(B.ma50 * 100)}</b> (7일 ${pp(B.chg7 * 100)}). ${bull ? '강세 구간이라 조건이 잘 통하던 때예요.' : '<b>약세 구간</b>이에요. 9년 데이터에서 이럴 땐 거의 모든 방법의 결과가 나빴어요. 쉬는 것도 방법이에요.'}</div>`;
+  const td = SG.today || [];
+  h += td.length ? td.map(x => { const lv = LIVE[x.m], t = tick[x.m]; const e = lv && SG.day && lv[0] > SG.day ? lv[3] : null; const r = e && t ? t.trade_price / e - 1 : null;
+      return `<div class="sg-coin" data-m="${esc(x.m)}"><span><b>${esc(x.name)}</b>${coinBadge(x.m)}<small>30일 고가 ${pp(x.hi30 * 100)} · 90일 고가 ${pp(x.hi90 * 100)} · 거래 ${won(x.v)}</small></span><span style="text-align:right"><b>${p1(r)}</b><small>오늘 시가 대비 (실시간)</small></span></div>`; }).join('')
+    : `<div class="empty">오늘은 조건에 맞는 코인이 없어요${bull ? '' : ' (약세장에선 고점 근처까지 오는 코인 자체가 드물어요)'}.</div>`;
+  // 실제 성과
+  const tr = (SG.track || []).filter(r => r.n);
+  h += `<h3>최근 성과 (최근 60일, 매일 쌓임)</h3><p class="note">조건이 나온 다음 날 시가에 사서 5일 뒤 종가에 판다고 계산해요 (수수료 0.2% 뺌). 처음 60일은 같은 방식으로 지난 데이터를 채웠고, 지금부터는 매일 쌓여요.</p>
+    <div class="sim"><div><b>${p1(T.avg)}</b><span>${T.days || 0}일 평균 (5일 보유)</span></div><div><b>${p1(T.mkt)}</b><span>같은 기간 전체 코인</span></div><div><b>${T.days ? T.beat + '/' + T.days : '-'}</b><span>시장보다 나은 날</span></div></div>`;
+  if (T.days && T.avg != null && T.mkt != null) h += `<p class="note">${T.avg > T.mkt ? '최근에도 시장보다 나았어요.' : '최근엔 시장보다 나은 편이 아니었어요. 비트코인 약세 구간이 길어서예요.'} 9년 평균으로 보면 시장보다 5일에 약 0.7~1%p 나은 정도라, 짧은 기간엔 얼마든지 질 수 있어요.</p>`;
+  if (tr.length) h += `<table class="sg-t"><thead><tr><th>신호 날</th><th>신호 수</th><th>5일 결과</th><th>시장</th><th>오른 수</th></tr></thead><tbody>${tr.slice(0, 15).map(r => `<tr><td>${md(r.d)}${r.done ? '' : ' <small>진행 중</small>'}</td><td>${r.n}개</td><td class="${r.avg > 0 ? 'h2' : r.avg < 0 ? 'c2' : ''}">${p1(r.avg)}</td><td>${p1(r.mkt)}</td><td>${r.items.length ? r.win + '/' + r.items.length : '-'}</td></tr>`).join('')}</tbody></table>`;
+  // 9년 검증
+  const R = S.rows || [], ks = [...new Set(R.map(r => r.k))], get = (k, p) => R.find(r => r.k === k && r.p === p) || {};
+  if (R.length) {
+    h += `<h3>9년 검증: 5일 보유 평균 결과</h3><p class="note">조건이 나온 다음 날 사서 5일 보유했을 때 평균 (수수료 뺌). 빨강 = 이익, 파랑 = 손해. 급락 확률 = 5일 안에 -15% 넘게 빠진 비율.</p>
+      <table class="sg-t"><thead><tr><th></th><th>2017~2023</th><th>2024~지금</th><th>급락 확률<br>(24~)</th></tr></thead><tbody>${ks.map(k => { const a = get(k, '2017~2023'), b = get(k, '2024~지금');
+        const cl = v => v >= 1.5 ? 'h3' : v > 0 ? 'h2' : v <= -3 ? 'c3' : v < 0 ? 'c2' : '';
+        return `<tr><td>${esc(k)}</td><td class="${cl(a.평균5일)}">${pp(a.평균5일)}</td><td class="${cl(b.평균5일)}">${pp(b.평균5일)}</td><td>${b.급락 != null ? Math.round(b.급락) + '%' : '-'}</td></tr>`; }).join('')}</tbody></table>
+      <p class="note">급등하는 코인을 따라 사면 30%까지 더 오르는 경우도 많지만(18~29%), 15% 넘게 빠지는 경우가 절반이라 평균은 손해였어요. 특히 거래량이 10배 넘게 터진 급등은 9년 내내 손해였어요.</p>`;
+  }
+  const Y = S.years || {}, names = Object.keys(Y);
+  if (names.length) {
+    const yrs = [...new Set(names.flatMap(n => Object.keys(Y[n])))].sort();
+    const cl = v => v >= 50 ? 'h3' : v > 0 ? 'h2' : v <= -50 ? 'c3' : v < 0 ? 'c2' : '';
+    h += `<h3>해마다 이렇게 했다면</h3><p class="note">매일 조건에 맞는 코인을 나눠 사서 5일 보유를 반복했다면 그해 수익률이에요 (맞는 코인이 적은 날은 나머지를 현금으로). 2017년은 11월 말부터예요.</p>
+      <table class="sg-t"><thead><tr><th>해</th>${names.map(n => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${yrs.map(y => `<tr><td>${y}</td>${names.map(n => `<td class="${cl(Y[n][y])}">${pp(Y[n][y])}</td>`).join('')}</tr>`).join('')}
+      <tr><td>가장 크게 잃은 폭</td>${names.map(n => `<td class="c2">${pp((S.mdd || {})[n])}</td>`).join('')}</tr></tbody></table>
+      <p class="note">전체 코인을 사면 오를 땐 크게 벌지만 -98%까지 잃은 적이 있고, '조용히 고점 근처'는 덜 벌지만 가장 크게 잃은 폭이 -26%였어요.</p>`;
+  }
+  h += `<p class="note">주의: 상장폐지된 코인은 업비트 자료가 없어 빠져 있어서 실제보다 좋게 나왔을 수 있어요. 3,000가지 넘는 조합 중 고른 조건이라 우연일 가능성도 있어요. 투자 권유가 아니고, "살펴볼 순서"로만 써 주세요.</p>`;
+  return h;
+}
+// 급등 놓친 이유 (사용자 요청 12/23, site/miss.py)
+function renderMiss() {
+  const M = SG && SG.miss; if (!M) return '';
+  const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, pc0 = v => (v > 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+  const row = (x, live) => { let hi = x.hi; if (live) { const c = (cand[x.m] || []).slice(-1)[0], lv = LIVE[x.m]; if (c && lv && lv[0] > c[0] && c[2]) hi = Math.max(hi, lv[4] / c[2] - 1); }
+    return `<div class="sg-coin ms" data-m="${esc(x.m)}" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${esc(x.name)}</b><small>최고 <b class="up">${pc0(hi)}</b>${live ? '' : ` · 마감 ${pc0(x.cl)}`}</small></span>
+      <span class="ms-tag ${x.caught.length ? 'ok' : 'no'}">${x.caught.length ? '✓ 잡음' : '✗ 놓침'}</span></div>
+      <p class="note" style="margin:4px 0 0">${x.caught.length ? esc(x.caught.join(' · ')) : esc((x.why || []).slice(0, 3).join(' · '))}</p></div>`; };
+  const T = M.tot || {}, D = M.today;
+  let h = `<div class="box ms-box"><h3 style="margin:0 0 4px">🔎 오늘 급등한 코인, 우리는 잡았나?</h3><p class="note">오늘 20% 넘게 오른 코인이 우리 추천에 있었는지(✓) 없었는지(✗), 없었다면 왜 놓쳤는지 자동으로 적어요. 여기서 '추천'은 종합 추천 15위 안, 🔥 급등 상자, ⚡ 장중 신호예요.</p>`;
+  h += D && D.list.length ? `<h4 class="ms-h">오늘 (${md(D.day)}, 지금까지 ${D.list.length}개 · 잡음 ${D.list.filter(x => x.caught.length).length}개)</h4>` + D.list.map(x => row(x, true)).join('') : `<p class="note">오늘은 아직 +20% 넘게 오른 코인이 없어요.</p>`;
+  if (T.surge) {
+    h += `<h4 class="ms-h">최근 ${T.days}일 통계</h4><div class="sim"><div><b>${T.surge}개</b><span>+20% 급등한 코인</span></div><div><b>${Math.round(T.caught / T.surge * 100)}%</b><span>우리가 잡은 비율 (${T.caught}개)</span></div><div><b>${T.surge - T.caught - T.rank60}개</b><span>모델도 전혀 예상 못 함 (60위 밖)</span></div></div>
+      <p class="note"><b>놓친 이유 순위</b>: ${(T.reasons || []).slice(0, 6).map(([k, n]) => `${esc(k)} ${n}개`).join(' · ') || '-'}</p>
+      <p class="note"><b>이걸로 무엇을 배우나요?</b> 전날까지 조용하다 갑자기 오른 코인은 대부분 뉴스나 다른 거래소 상장 같은 사건 때문이라, 숫자만 봐서는 미리 알기 어려워요. "모델 순위는 높았는데 놓친" 경우가 많으면 추천 비율이나 기준을 고칠 신호예요. 놓친 날들도 모두 일봉 기록에 남아서 <b>매달 2일 모델을 다시 배울 때</b> 함께 들어가요.</p>`;
+  }
+  const P = (M.past || []).filter(p => p.list.length);
+  if (P.length) h += `<details style="margin-top:8px"><summary class="note"><b>지난 날 기록 보기</b></summary>${P.map(p => `<h4 class="ms-h">${md(p.day)} · 급등 ${p.list.length}개 · 잡음 ${p.list.filter(x => x.caught.length).length}개</h4>` + p.list.slice(0, 12).map(x => row(x, false)).join('')).join('')}</details>`;
+  return h + '</div>';
+}
+// ---------- 긴 설명 접기 (사용자 요청 12/23): 첫 문장만 보이고 '자세히'를 누르면 나머지 ----------
+const NF_OPEN = new Set();
+function foldOne(el) {
+  el.dataset.f = 1;
+  if (el.closest('summary, .nofold') || (el.closest('details') && !el.closest('details.fold'))) return;   // 이미 접힌 상자 안은 그대로
+  const txt = el.textContent.trim(); if (txt.length < 90) return;
+  const html = el.innerHTML; let depth = 0, plain = 0, cut = -1;
+  for (let i = 0; i < html.length; i++) {
+    if (html[i] === '<') { const j = html.indexOf('>', i), tag = html.slice(i + 1, j);
+      if (/^br/i.test(tag)) { if (depth === 0 && plain >= 15) { cut = j + 1; break; } }
+      else if (tag[0] === '/') depth--; else if (!/\/$/.test(tag) && !/^(img|input|hr)/i.test(tag)) depth++;
+      i = j; continue; }
+    plain++;
+    if (depth === 0 && plain >= 15 && (html[i] === '.' || html[i] === '!' || html[i] === '?') && (i + 1 >= html.length || /[\s<]/.test(html[i + 1]))) { cut = i + 1; break; }
+  }
+  if (cut < 0) return;
+  const rest = html.slice(cut); if (rest.replace(/<[^>]+>/g, '').trim().length < 25) return;
+  const key = txt.slice(0, 30), open = NF_OPEN.has(key);
+  el.innerHTML = html.slice(0, cut) + `<span class="nf-more"${open ? '' : ' hidden'}>${rest}</span> <button class="nf-t" data-k="${esc(key)}">${open ? '접기 ▴' : '자세히 ▾'}</button>`;
+}
+function foldNotes() { document.querySelectorAll('p.note:not([data-f]), .sg-state:not([data-f])').forEach(foldOne); }
+let nfT = 0; new MutationObserver(() => { if (!nfT) nfT = requestAnimationFrame(() => { nfT = 0; foldNotes(); }); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('click', e => { const t = e.target.closest('.nf-t'); if (!t) return; e.stopPropagation(); const m = t.previousElementSibling, k = t.dataset.k;
+  const open = m.hidden; m.hidden = !open; t.textContent = open ? '접기 ▴' : '자세히 ▾'; open ? NF_OPEN.add(k) : NF_OPEN.delete(k); }, true);
+function renderSurge() {
+  const box = $('sgBox'); if (!box) return;
+  if (!SG) { box.innerHTML = '<div class="empty">분석 자료는 매시간 갱신 때 만들어져요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+  box.innerHTML = renderMiss() + render20() + `<details class="box" style="margin-top:18px"><summary>참고: 9년 동안 꾸준히 시장보다 나았던 조건 (조용히 고점 근처)</summary>${renderCalm()}</details>`;
+}
+$('sgBox').addEventListener('click', e => { const r = e.target.closest('.sg-coin'); if (r) openCoin(r.dataset.m); });
+function renderLearn() {
+  const L = PK && PK.learn, box = $('learnBox'); if (!box) return;
+  if (!L) { box.innerHTML = '<div class="empty">아직 데이터가 없어요</div>'; return; }
+  const p2 = v => v == null ? '-' : pc(v, 2), T = L.tot || {}, pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+  let h = `<p class="note"><b>무엇을 하나요?</b> 매일 오후 5시에 그날 아침 확정된 후보가 <b>올랐으면 ✓, 내렸으면 ✗</b>로 채점해요.<br>그리고 "거래량이 평소보다 많았던 코인", "최근 1시간에 거래가 몰린 코인" 같은 <b>거래량 지표 중 어떤 게 실제로 잘 맞았는지</b> 기록해요. ${L.minDays}일 넘게 쌓이면 잘 맞은 지표의 비중을 조금씩 올려요 (종합 점수 중 '거래량 흐름' 40% 안에서만).</p>`;
+  h += `<div class="sim"><div><b>${T.n ? T.hit + '/' + T.n : '-'}</b><span>지금까지 맞춘 후보</span></div><div><b>${pct(T.hit, T.n)}</b><span>맞춘 비율</span></div><div><b>${pct(T.beat, T.n)}</b><span>시장 평균보다 나은 비율</span></div></div>`;
+  if (!T.n) h += '<div class="empty">첫 채점은 오늘 오후 5시 이후 갱신 때 나와요</div>';
+  const C = L.comp || [], N = L.names || {};
+  if (L.hitAvg && L.missAvg) {
+    h += `<p class="note"><b>맞춘 코인 vs 못 맞춘 코인</b> (맞춤 ${L.nHit}개, 못 맞춤 ${L.nMiss}개)<br>숫자는 그 지표가 얼마나 강했는지(0~100)예요. <b>차이가 +이면</b> 그 지표가 강한 코인이 더 잘 맞았다는 뜻이에요.</p><div class="lrn"><div class="h">요소</div><div class="h">맞춤</div><div class="h">못 맞춤</div><div class="h">차이</div>` +
+      C.map((k, i) => { const a = L.hitAvg[i] * 100, b = L.missAvg[i] * 100, d = a - b; return `<div>${esc(N[k] || k)}</div><div>${a.toFixed(0)}</div><div>${b.toFixed(0)}</div><div class="${d > 3 ? 'ok' : d < -3 ? 'no' : ''}">${d > 0 ? '+' : ''}${d.toFixed(0)}</div>`; }).join('') + '</div>';
+  }
+  h += `<p class="note" style="margin-top:14px"><b>지표별 효과와 비중</b> (지금까지 ${L.nd}일, 코인 ${(L.rows || 0).toLocaleString()}건)<br>· 효과 = 그 지표가 강한 코인이 약한 코인보다 몇 % 더 올랐나 (+면 좋은 지표)<br>· 원래·지금 = 거래량 점수 안에서 그 지표가 차지하는 비중${L.nd < L.minDays ? `<br>아직 ${L.minDays}일이 안 돼서 비중은 원래 그대로예요.` : ''}</p><div class="lrn"><div class="h">요소</div><div class="h">효과</div><div class="h">원래</div><div class="h">지금</div>` +
+    C.map(k => { const e = L.eff ? L.eff[k] : null, b = (L.base || {})[k] || 0, w = (L.w || {})[k] || 0;
+      return `<div>${esc(N[k] || k)}</div><div>${e == null ? '-' : p2(e)}</div><div>${Math.round(b * 100)}%</div><div class="${w > b + .005 ? 'ok' : w < b - .005 ? 'no' : ''}">${Math.round(w * 100)}%</div>`; }).join('') + '</div>';
+  box.innerHTML = h;
+}
+let AIW = null;
+function renderAiWatch() {
+  const box = $('aiBox'); if (!box) return;
+  if (!AIW) { box.innerHTML = '<div class="empty">AI 관심 종목은 매시간 자동으로 갱신돼요.</div>'; $('aiLog').innerHTML = ''; return; }
+  $('aiRule').innerHTML = `<b>넣는 기준</b> (신중하게, 몇 번 확인된 것만)<br>· 오전 8시 반쯤 확정된 오늘의 후보 1~5위<br>· 오후 5시~오전 8시 선별 중 상위 5위에 3시간 연속 든 코인<br>· 최근 5일 거래대금이 평소의 1.8배 이상이고 5일 중 3일 이상 늘어난 코인 (24시간 거래대금 10억 이상, 2시간 연속 확인)<br>· 최근 7일 후보 중 2번 이상 상승을 맞춘 코인<br>단, 업비트 유의 종목·거래지원 종료 예정·24시간 +30% 넘게 오른 과열 코인·거래대금 5억 미만은 넣지 않아요.<br><br><b>빼는 기준</b><br>· 유의 종목 지정이나 거래지원 종료 예정이 나오면 바로<br>· 넣은 뒤 가격이 ${Math.round(-AIW.stop * 100)}% 넘게 내리면 바로<br>· ${AIW.idle / 24}일 동안 넣을 이유가 다시 나오지 않으면<br>· ${AIW.max}개가 넘으면 지금 이유가 없고 점수가 낮은 코인부터`;
+  const L = AIW.items || [];
+  box.innerHTML = L.length ? L.map(x => `<article class="aw" data-m="${esc(x.m)}"><div class="aw-h"><b>${esc(x.name)}</b>${coinStarTxt(x.m)}<span class="sym">${esc(x.m.slice(4))}</span><span class="r">${x.ret == null ? '-' : pc(x.ret)}</span></div>
+    <div class="m">${esc(x.added)}에 ${pr(x.price)}원으로 넣음${x.score != null ? ` · 지금 후보 점수 ${Math.round(x.score)}점` : ''}</div>
+    <p>넣은 이유: ${esc(x.why.join(' · '))}</p>
+    ${x.now.length ? `<p>지금도: ${esc(x.now.join(' · '))}</p>` : `<p class="go">지금은 지켜볼 이유가 없어요. ${x.left}시간 안에 다시 나오지 않으면 빠져요.</p>`}</article>`).join('')
+    : '<div class="empty">지금은 AI가 지켜보는 코인이 없어요</div>';
+  const G = AIW.log || [];
+  $('aiLog').innerHTML = G.length ? G.map(g => `<div class="alog"><span><span class="${g.act}">${g.act === 'in' ? '넣음' : '뺌'}</span> ${esc(g.name)} · ${esc(g.why)}</span><span>${esc(g.at.replace(/^\d+월 /, ''))}${g.ret != null ? ' · ' + pc(g.ret) : ''}</span></div>`).join('') : '<div class="empty">아직 기록이 없어요</div>';
+}
+let selCol = 'now';
+const CRIT = { v24: '거래대금', now: '거래량 증가율', streak: '연속 증가일', chg24: '가격 상승률' };
+// 기준(srt)별로 하루 값 계산. k = 'now'(최근 24시간) 또는 일봉 번호
+function metric(r, c, k, srt) {
+  const L = c.length - 1;
+  const vol = i => i === 'now' ? r.v24 : c[i][1], prevVol = i => i === 'now' ? c[L][1] : (c[i - 1] ? c[i - 1][1] : 0);
+  const grow = i => prevVol(i) > 0 ? vol(i) / prevVol(i) - 1 : null;
+  if (srt === 'v24') return vol(k);
+  if (srt === 'now') return grow(k);
+  if (srt === 'chg24') return k === 'now' ? r.chg24 : (c[k - 1] ? c[k][2] / c[k - 1][2] - 1 : null);
+  if (srt === 'streak') { let st = 0, i = k; if (i === 'now') { if (!(r.v24 > c[L][1])) return grow('now') ?? 0; st = 1; i = L; }
+    for (; i > 0 && c[i][1] > c[i - 1][1]; i--) st++; return st * 1e6 + (grow(k) ?? 0); }
+  return null;
+}
+function rankTable(univ, cols, srt) { // {col: {m: rank}}
+  const out = {};
+  for (const col of cols) {
+    const a = [];
+    for (const r of univ) { const c = cand[r.m], k = col === 'now' ? 'now' : c.findIndex(x => x[0] === col);
+      if (k === -1) continue; const v = metric(r, c, k, srt); if (v != null && isFinite(v)) a.push([r.m, v]); }
+    a.sort((x, y) => y[1] - x[1]); out[col] = Object.fromEntries(a.map(([m], i) => [m, i + 1]));
+  }
+  return out;
+}
+const mvTxt = mv => mv == null ? '' : mv > 0 ? `<span class="up">▲${mv}</span>` : mv < 0 ? `<span class="dn">▼${-mv}</span>` : '<span class="note">-</span>';
+function renderHeat() {
+  const box = $('hm'); if (!rows.length || !Object.keys(cand).length) return;
+  const days = +$('hmDays').value, srt = $('hmSort').value, q = $('hq').value.trim().toLowerCase(), wo = $('hw').checked;
+  const univ = rows.filter(r => (cand[r.m] || []).length > days + 1 && r.v24 >= 3e8);
+  if (!univ.length) return;
+  const ref = cand[univ.reduce((a, r) => cand[r.m].length > cand[a.m].length ? r : a).m];
+  const dates = ref.slice(-days).map(x => x[0]).reverse(), allDates = ref.slice(-(days + 1)).map(x => x[0]);
+  if (selCol !== 'now' && !dates.includes(selCol)) selCol = 'now';
+  const RT = rankTable(univ, ['now', ...allDates], srt);
+  const prevOf = col => col === 'now' ? allDates[allDates.length - 1] : allDates[allDates.indexOf(col) - 1];
+  const rk = (m, col) => { const r = RT[col]?.[m], p = RT[prevOf(col)]?.[m]; return { r, mv: r && p ? p - r : null }; };
+  let list = univ.filter(r => (!wo || watch[r.m]) && (!q || r.name.toLowerCase().includes(q) || r.sym.toLowerCase().includes(q)))
+    .map(r => { const c = cand[r.m]; let st = 0; for (let i = c.length - 1; i > 0 && c[i][1] > c[i - 1][1]; i--) st++; return { r, c, st, k: rk(r.m, selCol) }; })
+    .sort((a, b) => (a.k.r ?? 1e9) - (b.k.r ?? 1e9));
+  if (!list.length) { box.innerHTML = '<div class="empty">조건에 맞는 코인이 없어요</div>'; $('hmMore').hidden = true; return; }
+  const lab = k => k === 'now' ? '지금' : k.slice(5).replace('-', '/');
+  const dW = d => { if (d == null) return ''; const e = d / 1e8, a = Math.abs(e); return `<span class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '-' : ''}${a >= 10 ? Math.round(a).toLocaleString() : a.toFixed(1)}억</span>`; };
+  const cell = (m, col, v, pv, prc) => { const k = rk(m, col);
+    return `<b class="v">${won(v)}</b><small class="c">${pv > 0 ? `${dW(v - pv)} · ${pc(v / pv - 1, 0)}` : ''}</small><small class="p">가격 ${prc == null ? '-' : pc(prc)}</small><small class="p">${k.r ? k.r + '위' : '-'} ${mvTxt(k.mv)}</small>`; };
+  const th = k => `<th class="${k === 'now' ? 'nw ' : ''}${k === selCol ? 'sel' : ''}" data-col="${k}">${k === 'now' ? '지금<br><small>24시간</small>' : lab(k)}</th>`;
+  box.innerHTML = `<p class="note" style="margin:0 0 8px">순위 기준: <b>${CRIT[srt]}</b> · <b>${lab(selCol)}</b> 기준 ${univ.length}개 코인 중 순위, ▲▼는 전날 같은 기준 순위와 비교. 날짜를 누르면 그날 기준으로 바뀌어요.</p>
+  <table class="dt"><thead><tr><th>코인</th>${th('now')}${dates.map(th).join('')}</tr></thead><tbody>${
+    list.slice(0, hmShown).map(({ r, c, st, k }) => { const by = Object.fromEntries(c.map((x, i) => [x[0], i]));
+      return `<tr data-m="${esc(r.m)}"><td><b>${esc(r.name)}</b>${coinStarTxt(r.m)}<small>${esc(r.sym)}${watch[r.m] ? ' · 관심' : ''}${st >= 2 ? ` · ${st}일 연속 증가` : ''}${HR[r.m] && HR[r.m][1] > 0 && HR[r.m][0] / HR[r.m][1] >= 2 ? ` · 1시간 ${(HR[r.m][0] / HR[r.m][1]).toFixed(1)}배` : ''}</small>
+        <span class="rk"><b>${k.r ?? '-'}위</b> ${mvTxt(k.mv)}</span></td>
+      <td class="nw${selCol === 'now' ? ' sel' : ''}">${cell(r.m, 'now', r.v24, c[c.length - 1][1], r.chg24)}</td>${dates.map(d => { const i = by[d]; if (i == null) return '<td>-</td>';
+        const p = c[i - 1]; return `<td class="${d === selCol ? 'sel' : ''}">${cell(r.m, d, c[i][1], p ? p[1] : 0, p ? c[i][2] / p[2] - 1 : null)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
+  $('hmMore').hidden = list.length <= hmShown;
+  $('hmMore').textContent = `더 보기 (${list.length - hmShown}개 남음)`;
+}
+function render() { if (!$('v-surge').hidden) renderSurge(); if (!$('v-info').hidden) renderInfo(); if (!$('v-check').hidden) renderCheck(); renderHero(); renderPicks(); renderHeat(); renderTable(); renderWatch(); if ($('dRules').open) renderRules(); }
+
+// ---------- 코인 상세 ----------
+let lc = null, chPer = 'H4', LIVE = {};
+const UPC = '#c84a31', DNC = '#1261c4', MAS = [[5, '#e9a23b'], [10, '#d9468b'], [20, '#2fa36b'], [60, '#6b5fd3'], [120, '#8a8a8a']];
+const maS = {}; let maOn = {}; try { maOn = JSON.parse(localStorage.getItem('ub_ma') || '{}'); } catch {}
+document.addEventListener('click', e => { const b = e.target.closest('#maLeg button'); if (!b) return; const n = +b.dataset.ma;
+  maOn[n] = maOn[n] === false; b.classList.toggle('off', maOn[n] === false); maS[n]?.applyOptions({ visible: maOn[n] !== false });
+  try { localStorage.setItem('ub_ma', JSON.stringify(maOn)); } catch {} });
+function cssColor(v) { const e = document.createElement('span'); e.style.color = v; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }
+function agg(c, p) {
+  if (p === 'D') return c;
+  const out = []; let cur = null, key = null;
+  for (const x of c) {
+    let k; if (p === 'W') { const d = new Date(x[0] + 'T00:00:00Z'), w = (d.getUTCDay() + 6) % 7; k = new Date(d - w * 864e5).toISOString().slice(0, 10); } else k = x[0].slice(0, 7) + '-01';
+    if (k !== key) { if (cur) out.push(cur); key = k; cur = [k, x[1], x[2], x[3], x[4], x[5]]; }
+    else { cur[1] += x[1]; cur[2] = x[2]; cur[4] = Math.max(cur[4], x[4]); cur[5] = Math.min(cur[5], x[5]); }
+  }
+  if (cur) out.push(cur); return out;
+}
+// 1시간·4시간 캔들: 사이트에선 hc/N.json (매시간 갱신), 업비트에 직접 접속되면 바로 받기
+const HC = {}, HCD = {};
+const hcShard = m => [...m].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 32;
+async function getHC(m, key) {
+  const id = m + key; if (HCD[id] && Date.now() - HCD[id].t < 60000) return HCD[id];   // 1분 지나면 새로 받기 (12/25 고침: 전엔 페이지를 열어 둔 내내 옛 캔들)
+  if (LIVEOK) {
+    try { const r = await fetch(`https://api.upbit.com/v1/candles/minutes/${key === 'h1' ? 60 : 240}?market=${m}&count=200`); if (r.ok) { const a = await r.json();
+      if (a.length) return (HCD[id] = Object.assign(a.reverse().map(x => [Date.parse(x.candle_date_time_kst + 'Z') / 1000, x.candle_acc_trade_price, x.trade_price, x.opening_price, x.high_price, x.low_price]), { t: Date.now() })); } } catch {}
+  }
+  const sh = hcShard(m);
+  if (!(sh in HC) || Date.now() - (HC[sh].t || 0) > 600000) { try { const r = await fetch(`hc/${sh}.json`, { cache: 'no-store' }); HC[sh] = Object.assign(r.ok ? await r.json() : {}, { t: Date.now() }); } catch { HC[sh] = { t: Date.now() }; } }
+  let rows = HC[sh][m]?.[key];
+  if (!rows?.length) {
+    try { const r = await fetch(`https://api.upbit.com/v1/candles/minutes/${key === 'h1' ? 60 : 240}?market=${m}&count=200`); const a = await r.json();
+      rows = a.reverse().map(x => [Date.parse(x.candle_date_time_kst + 'Z') / 1000, x.candle_acc_trade_price, x.trade_price, x.opening_price, x.high_price, x.low_price]); } catch { rows = []; }
+  }
+  return (HCD[id] = Object.assign(rows, { t: Date.now() }));
+}
+const tLabel = t => { if (typeof t !== 'number') return t; const d = new Date(t * 1000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:00`; };
+let drawSeq = 0;
+async function drawChart() {
+  const box = $('chart'); if (lc) { lc.remove(); lc = null; } box.textContent = '';
+  const L = window.LightweightCharts;
+  if (!L) { box.innerHTML = '<div class="empty">차트를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>'; return; }
+  const intra = chPer[0] === 'H', seq = ++drawSeq, m0 = openM;
+  let c, lv = null;
+  if (intra) {
+    box.innerHTML = '<div class="empty">불러오는 중…</div>';
+    c = await getHC(m0, chPer === 'H1' ? 'h1' : 'h4');
+    if (seq !== drawSeq || openM !== m0) return; box.textContent = '';
+  } else {
+    const base = (cand[openM] || []).filter(x => x.length >= 6); lv = LIVE[openM];
+    if (lv && (!base.length || lv[0] > base[base.length - 1][0])) base.push(lv);
+    c = agg(base, chPer);
+  }
+  if (c.length < 2) { box.innerHTML = '<div class="empty">차트 데이터가 없어요</div>'; return; }
+  const ink = cssColor('var(--mute)'), grid = cssColor('var(--line)'), bg = cssColor('var(--card)');
+  lc = L.createChart(box, { autoSize: true, layout: { background: { color: bg }, textColor: ink, fontSize: 12, panes: { separatorColor: grid } },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } }, crosshair: { mode: 0 },
+    rightPriceScale: { borderColor: grid }, timeScale: { borderColor: grid, rightOffset: 3, barSpacing: 8, timeVisible: intra, secondsVisible: false },
+    localization: { locale: 'ko-KR', dateFormat: 'yyyy-MM-dd' } });
+  const cs = lc.addSeries(L.CandlestickSeries, { upColor: UPC, downColor: DNC, borderUpColor: UPC, borderDownColor: DNC, wickUpColor: UPC, wickDownColor: DNC,
+    priceFormat: { type: 'custom', formatter: pr, minMove: 1e-8 } });
+  cs.setData(c.map(x => ({ time: x[0], open: x[3], high: x[4], low: x[5], close: x[2] })));
+  cs.priceScale().applyOptions({ scaleMargins: { top: .14, bottom: .1 } });
+  const maV = {};
+  for (const [n, col] of MAS) {
+    const s = lc.addSeries(L.LineSeries, { color: col, lineWidth: n >= 60 ? 1 : 1.5, visible: maOn[n] !== false, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: { type: 'custom', formatter: pr, minMove: 1e-8 } });
+    const d = []; let sum = 0; c.forEach((x, i) => { sum += x[2]; if (i >= n) sum -= c[i - n][2]; if (i >= n - 1) d.push({ time: x[0], value: sum / n }); }); s.setData(d);
+    maV[n] = Object.fromEntries(d.map(y => [y.time, y.value])); maS[n] = s;
+  }
+  // 보이는 구간의 최고가·최저가 표시 (업비트처럼)
+  let mk = null;
+  const hiLo = () => { const r = lc.timeScale().getVisibleLogicalRange(); if (!r) return;
+    const a = Math.max(0, Math.ceil(r.from)), b = Math.min(c.length - 1, Math.floor(r.to)); if (b <= a) return;
+    let hi = a, lo = a; for (let i = a; i <= b; i++) { if (c[i][4] > c[hi][4]) hi = i; if (c[i][5] < c[lo][5]) lo = i; }
+    const cur = c[c.length - 1][2], rel = v => ` (${v >= cur ? '+' : ''}${((v / cur - 1) * 100).toFixed(1)}%)`;
+    const m = [{ time: c[hi][0], position: 'aboveBar', color: UPC, shape: 'arrowDown', text: `최고 ${pr(c[hi][4])}` },
+               { time: c[lo][0], position: 'belowBar', color: DNC, shape: 'arrowUp', text: `최저 ${pr(c[lo][5])}` }].sort((x, y) => x.time < y.time ? -1 : 1);
+    try { if (!mk) mk = L.createSeriesMarkers(cs, m); else mk.setMarkers(m); } catch {} };
+  const vs = lc.addSeries(L.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', formatter: v => won(v), minMove: 1 } }, 1);
+  vs.setData(c.map(x => ({ time: x[0], value: x[1], color: x[2] >= x[3] ? 'rgba(200,74,49,.6)' : 'rgba(18,97,196,.6)' })));
+  try { lc.panes()[0].setStretchFactor(3); lc.panes()[1].setStretchFactor(1); } catch {}
+  lc.timeScale().setVisibleLogicalRange({ from: Math.max(0, c.length - (chPer === 'D' ? 60 : chPer === 'W' ? 40 : chPer === 'H4' ? 60 : 24)), to: c.length + 2 });
+  if (intra) lc.timeScale().setVisibleLogicalRange({ from: Math.max(0, c.length - 80), to: c.length + 2 });
+  hiLo(); let hlT; lc.timeScale().subscribeVisibleLogicalRangeChange(() => { clearTimeout(hlT); hlT = setTimeout(hiLo, 120); });
+  const leg = x => { if (!x) return; const i = c.findIndex(y => y[0] === x[0]), p = c[i - 1], ch = p ? x[2] / p[2] - 1 : null;
+    $('lcLeg').innerHTML = `<b>${tLabel(x[0])}${x === lv || (intra && x === c[c.length - 1]) ? ' (진행 중)' : ''}</b><span>시가</span>${pr(x[3])}<span>고가</span><b class="up">${pr(x[4])}</b><span>저가</span><b class="dn">${pr(x[5])}</b><span>종가</span>${pr(x[2])} ${pc(ch, 2)}<span>거래대금</span>${won(x[1])}`;
+    $('maLeg').innerHTML = MAS.map(([n, col]) => { const v = maV[n][x[0]]; return `<button data-ma="${n}" class="${maOn[n] === false ? 'off' : ''}" style="color:${col}">MA${n} ${v == null ? '-' : pr(v)}</button>`; }).join(''); };
+  const last = c[c.length - 1]; leg(last);
+  const byT = Object.fromEntries(c.map(x => [x[0], x]));
+  lc.subscribeCrosshairMove(p => { const t = p?.time; leg(t ? byT[typeof t === 'number' || typeof t === 'string' ? t : `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`] : last); });
+}
+function openCoin(m) {
+  openM = m; const r = rows.find(x => x.m === m); if (!r) return;
+  $('dName').textContent = `${r.name} (${r.sym})`;
+  $('dSub').textContent = [r.warn ? '업비트 거래 유의 종목' : '', delistTxt(m)].filter(Boolean).join(' · ');
+  $('dKv').innerHTML = [['현재가', pr(r.price) + '원'], ['24시간 거래대금', won(r.v24)], ['거래량 배수', r.ratio == null ? '-' : r.ratio.toFixed(1) + '배'], ['24시간 가격', pc(r.chg24)], ['7일 가격', pc(r.chg7)],
+    ['과거: 다음 날 오른 비율', r.hist == null ? '-' : Math.round(r.hist * 100) + '%']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('dStar').textContent = watch[m] ? '♥ 관심 코인' : '♡ 관심 코인';
+  $('dMemo').value = watch[m]?.memo || '';
+  const c = cand[m] || [];
+  $('dRows').innerHTML = c.slice().reverse().map((x, i, a) => { const p = a[i + 1];
+    return `<tr><td>${x[0]}</td><td>${won(x[1])}</td><td>${p && p[1] ? pc(x[1] / p[1] - 1, 0) : '-'}</td><td>${pr(x[2])}</td><td>${p ? pc(x[2] / p[2] - 1) : '-'}</td></tr>`; }).join('');
+  const dd = c.slice(-14);
+  $('dStrip').innerHTML = (() => { const l = c[c.length - 1], rr = l && l[1] ? r.v24 / l[1] - 1 : null; return `<div class="nw" style="background:var(--soft)">지금<b>${won(r.v24)}</b>${rr == null ? '' : '(' + pc(rr, 0) + ')'}<br>가격 ${pc(r.chg24)}</div>`; })() +
+    dd.slice().reverse().map((x, i, a) => { const k = c.length - 1 - i, p = c[k - 1]; const rr = p && p[1] ? x[1] / p[1] - 1 : null;
+    return `<div>${x[0].slice(5).replace('-', '/')}<b>${won(x[1])}</b>${rr == null ? '' : '(' + pc(rr, 0) + ')'}<br>가격 ${p ? pc(x[2] / p[2] - 1) : '-'}</div>`; }).join('');
+  const inf = infoFor(m); $('dNewsWrap').hidden = !inf.length; $('dNews').innerHTML = inf.map(n => newsCard(n, false)).join('');
+  $('dName').textContent = `${r.name} (${r.sym})`; $('dName').insertAdjacentHTML('beforeend', ' ' + coinStarTxt(m));
+  $('dlg').showModal(); drawChart();
+}
+function toggleWatch(m) {
+  if (watch[m]) delete watch[m];
+  else { const r = rows.find(x => x.m === m); watch[m] = { added: Date.now(), price: r ? r.price : 0, memo: '' }; }
+  store.set('ub_watch', watch); render();
+  if (openM === m && $('dlg').open) $('dStar').textContent = watch[m] ? '♥ 관심 코인' : '♡ 관심 코인';
+}
+
+// ---------- 화면 전환 ----------
+// ---------- 실시간 순위 ----------
+let PREV = { r: {}, at: null };
+const LV = { mode: '', at: null, t: {}, old: {}, timer: null, shown: 50, sort: 'v', fails: 0 };
+function snapTicks() { return Object.fromEntries(Object.entries(tick).map(([m, x]) => [m, [x.trade_price, x.signed_change_rate, x.acc_trade_price_24h]])); }
+async function liveTick() {
+  if (LV.fails < 2) {
+    try {
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 2500);
+      const r = await fetch('https://api.upbit.com/v1/ticker/all?quote_currencies=KRW', { cache: 'no-store', signal: ac.signal }); clearTimeout(to);
+      if (!r.ok) throw new Error(r.status);
+      const a = await r.json(); LV.old = LV.t;
+      LV.t = Object.fromEntries(a.map(x => [x.market, [x.trade_price, x.signed_change_rate, x.acc_trade_price_24h]]));
+      LV.mode = 'live'; LV.at = new Date(); LV.fails = 0; LV.snapAt = null; renderLive(); return;
+    } catch { LV.fails++; }
+  }
+  if (snap && LV.snapAt !== snap) {
+    LV.mode = 'snap'; LV.t = snapTicks(); LV.old = {}; LV.snapAt = snap; renderLive();
+  } else if (snap && Date.now() - (LV.chk || 0) > 6e5) {   // 10분마다 새 자료가 올라왔는지 확인
+    LV.chk = Date.now();
+    try { const r = await fetch('data.json', { cache: 'no-store' }); const d = await r.json();
+      if (d.at !== snap) { tick = d.tick; markets = d.markets; snap = d.at; PREV = { r: d.prevRank || {}, at: d.prevAt }; LV.t = snapTicks(); LV.snapAt = snap; renderLive(); } } catch {}
+  }
+  if (!LV.mode) { $('lvAt').textContent = '불러오는 중…'; }
+}
+function liveOn(on) {
+  clearInterval(LV.timer); LV.timer = null;
+  if (on) { LV.chk = Date.now(); liveTick(); LV.timer = setInterval(() => { if (!document.hidden) liveTick(); }, 3000); }
+}
+function renderLive() {
+  const all = Object.entries(LV.t).filter(([m]) => markets[m]).map(([m, x]) => ({ m, p: x[0], c: x[1], v: x[2] }));
+  all.sort((a, b) => b.v - a.v); all.forEach((x, i) => x.rk = i + 1);
+  const base = LV.mode === 'live' ? Object.fromEntries(Object.entries(tick).sort((a, b) => b[1].acc_trade_price_24h - a[1].acc_trade_price_24h).map(([m], i) => [m, i + 1])) : PREV.r;
+  const baseAt = LV.mode === 'live' ? snap : PREV.at;
+  const list = LV.sort === 'up' ? all.slice().sort((a, b) => b.c - a.c) : LV.sort === 'dn' ? all.slice().sort((a, b) => a.c - b.c) : all;
+  const d = LV.at;
+  $('lvAt').innerHTML = LV.mode === 'live'
+    ? `<b class="lv-up">● 실시간</b> 3초마다 업비트에서 바로 받아요 · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}${baseAt ? ` · 순위 변동은 ${esc(baseAt)} 대비` : ''}`
+    : `${esc(snap || '')} 기준 (지금 업비트에 바로 접속되지 않아서 1시간마다 받은 자료를 보여 줘요)${baseAt ? ` · 순위 변동은 ${esc(baseAt)} 대비` : ''}`;
+  $('lvList').innerHTML = list.slice(0, LV.shown).map(x => {
+    const b = base[x.m], mv = b ? b - x.rk : null, o = LV.old[x.m];
+    const fl = o && o[0] !== x.p ? (x.p > o[0] ? 'fu' : 'fd') : '';
+    const cl = x.c > 0 ? 'up' : x.c < 0 ? 'dn' : '';
+    return `<div class="lv" data-m="${esc(x.m)}"><div class="rk">${x.rk}<small class="${mv > 0 ? 'up' : mv < 0 ? 'dn' : ''}">${mv == null ? (Object.keys(base).length ? 'new' : '') : mv > 0 ? '▲' + mv : mv < 0 ? '▼' + -mv : '-'}</small></div>
+      <div class="nm"><b>${esc(markets[x.m].name)}</b>${coinStarTxt(x.m)}<small>${esc(x.m.slice(4))}</small></div>
+      <div class="px"><b class="${cl} ${fl}">${pr(x.p)}</b><span class="${cl}">${x.c > 0 ? '+' : ''}${(x.c * 100).toFixed(2)}%</span></div>
+      <div class="vv">${won(x.v)}</div></div>`; }).join('');
+  $('lvMore').hidden = list.length <= LV.shown; $('lvMore').textContent = `더 보기 (${list.length - LV.shown}개)`;
+}
+$('lvMore').addEventListener('click', () => { LV.shown += 50; renderLive(); });
+$('lvSort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LV.sort = b.dataset.s; $('lvSort').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderLive(); });
+$('lvList').addEventListener('click', e => { const r = e.target.closest('.lv'); if (r) openCoin(r.dataset.m); });
+
+function route() {
+  const v = ['picks', 'surge', 'live', 'daily', 'watch', 'info', 'news', 'futures', 'check'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'picks';
+  for (const x of ['picks', 'surge', 'live', 'daily', 'watch', 'info', 'news', 'futures', 'check']) $('v-' + x).hidden = x !== v;
+  liveOn(v === 'live');
+  document.querySelectorAll('#nav a').forEach(a => { a.classList.toggle('on', a.dataset.v === v); if (a.dataset.v === v) a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  if (v === 'news') renderNews();
+  if (v === 'surge') renderSurge();
+  if (v === 'futures') renderFutures();
+  if (v === 'info') renderInfo();
+  if (v === 'check') renderCheck();
+}
+// ---------- 자체 검진 탭 (사용자 요청 12/23, site/perf.py → data.perf) ----------
+let PERF = null;
+function renderCheck() {
+  const box = $('ckBox'); if (!box) return;
+  const key = String(snap) + '|' + (PERF ? PERF.ndays : 0); if (box.dataset.k === key) return; box.dataset.k = key;   // 10초 실시간 갱신 때마다 다시 그리면 열어 둔 칸이 닫혀서
+  const R = PERF; if (!R || !R.ndays) { box.innerHTML = '<div class="empty">첫 채점은 다음 날 오전 9시 일봉이 끝난 뒤 나와요.</div>'; return; }
+  const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, f1 = v => v == null ? '-' : (v * 100).toFixed(1) + '%', sg = v => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(2) + '%';
+  const A = R.all, M = A.mkt || {}, P = A.pick || {}, TN = Object.fromEntries(R.types);
+  const vs = (a, b, good) => a == null || b == null ? '' : (good ? a > b : a < b) ? 'h2' : 'c2';
+  let h = `<p class="note">매일 아침 확정한 추천을 <b>지우지 않고 계속 쌓아서</b>, 추천 때 가격 대비 그날(9시~다음 날 9시) 결과를 채점해요. 같은 날 <b>전체 코인</b>과 비교해야 공정해서 항상 같이 보여 줘요. ${md(R.since)}부터 ${R.ndays}일 기록.</p>
+   <div class="sim"><div><b>${f1(P.up)}</b><span>종합 추천 +20% 급등 (전체 ${f1(M.up)})</span></div><div><b>${f1(P.dn)}</b><span>종합 추천 -15% 급락 (전체 ${f1(M.dn)})</span></div><div><b>${f1(P.rise)}</b><span>다음 날 오른 비율 (전체 ${f1(M.rise)})</span></div>
+   <div><b>${A.catch && A.catch[1] ? Math.round(A.catch[0] / A.catch[1] * 100) + '%' : '-'}</b><span>그날 급등한 코인 중 우리가 잡은 비율 (${A.catch ? A.catch[0] + '/' + A.catch[1] : '-'})</span></div></div>`;
+  const tbl = (T, cap) => `<table class="sg-t"><thead><tr><th style="width:30%">${cap}</th><th>+20% 급등</th><th>-15% 급락</th><th>오른 비율</th><th>종가 평균</th></tr></thead><tbody>` +
+    R.types.map(([k, nm]) => { const a = T[k] || {}; if (!a.n) return `<tr><td>${esc(nm)}</td><td colspan="4" style="color:var(--mute)">아직 기록 없음</td></tr>`;
+      return `<tr><td>${esc(nm)}<br><small>${a.n}건 · ${a.days}일</small></td><td class="${k === 'mkt' ? '' : vs(a.up, M.up, 1)}">${f1(a.up)}</td><td class="${k === 'mkt' ? '' : vs(a.dn, M.dn, 0)}">${f1(a.dn)}</td><td class="${k === 'mkt' ? '' : vs(a.rise, M.rise, 1)}">${f1(a.rise)}</td><td>${sg(a.cl)}</td></tr>`; }).join('') + '</tbody></table>';
+  h += `<h3>① 추천 종류별 성적</h3>` + tbl(A, '전체 기간') + tbl(R.last7, '최근 7일') + `<p class="note">빨간 칸 = 전체 코인보다 좋음, 파란 칸 = 전체 코인보다 나쁨 (급락은 낮을수록 좋음).</p>`;
+  h += `<h3>② 발전 추이 (주별)</h3><table class="sg-t"><thead><tr><th style="width:26%">주</th><th>종합 급등<br><small>전체</small></th><th>종합 오름<br><small>전체</small></th><th>급등 잡은 비율</th></tr></thead><tbody>` +
+    R.weeks.map(w => { const p = w.pick || {}, m = w.mkt || {}; return `<tr><td>${md(w.from)}~${md(w.to)}</td><td class="${vs(p.up, m.up, 1)}">${f1(p.up)}<br><small>${f1(m.up)}</small></td><td class="${vs(p.rise, m.rise, 1)}">${f1(p.rise)}<br><small>${f1(m.rise)}</small></td><td>${w.catch && w.catch[1] ? Math.round(w.catch[0] / w.catch[1] * 100) + '%' : '-'}</td></tr>`; }).join('') + '</tbody></table>';
+  h += `<h3>③ 점수 방식별 성적</h3><p class="note">점수 방식을 바꾼 뒤 실제로 좋아졌는지 보는 표예요. 며칠만으로는 우연일 수 있어서, 2~3주 이상 쌓인 뒤 비교하는 게 좋아요.</p>` +
+    R.vers.map(v => { const p = v.pick || {}, m = v.mkt || {}; return `<div class="ck-v"><b>${md(v.from)}~${md(v.to)}</b> · ${esc(v.ver)}<br><small>종합 추천 급등 ${f1(p.up)} (전체 ${f1(m.up)}) · 급락 ${f1(p.dn)} (전체 ${f1(m.dn)}) · 오름 ${f1(p.rise)} (전체 ${f1(m.rise)}) · ${p.days || 0}일</small></div>`; }).join('');
+  const L = R.learn || {}, N = L.names || {};
+  h += `<h3>④ 학습·변경 기록</h3><div class="ck-tl">` +
+    [...R.changes.map(([d, t]) => ({ d, t: '점수 방식 변경: ' + t })),
+     ...R.retrain.map(r => ({ d: r.at.slice(0, 10), t: `모델 다시 배움 (데이터 ${r.until}까지 ${Number(r.rows).toLocaleString()}개). 최근 1년 시험: 급등 모델 상위 15개 급등 ${f1(r.surge.top)} (전체 ${f1(r.surge.all)}) ${r.surge.ok ? '→ 교체' : '→ 기준 미달, 예전 모델 유지'} · 오를 성향 모델 오름 ${f1(r.rise.top)} (전체 ${f1(r.rise.all)}) ${r.rise.ok ? '→ 교체' : '→ 유지'}` }))]
+      .sort((a, b) => b.d.localeCompare(a.d)).map(x => `<div><b>${md(x.d)}</b><span>${esc(x.t)}</span></div>`).join('') + `</div>`;
+  if (L.base) h += `<p class="note" style="margin-top:8px"><b>거래량 점수 자동 조정</b>: 매일 채점 결과로 거래량 지표 비중을 조금씩 바꿔요. 지금 ${L.nd}일 쌓임${L.nd < L.minDays ? ` (${L.minDays}일부터 반영)` : ''}.<br>` +
+    Object.keys(L.base).map(k => `${esc(N[k] || k)} ${Math.round(L.base[k] * 100)}%→<b>${Math.round((L.w || {})[k] * 100)}%</b>`).join(' · ') + `</p>`;
+  h += `<h3>⑤ 날짜별 기록</h3>` + R.log.map(x => `<details class="rec"><summary><span>${md(x.d)} · 종합 급등 ${f1(x.agg.pick && x.agg.pick.up)} · 오름 ${f1(x.agg.pick && x.agg.pick.rise)}</span><span>전체 급등 ${f1(x.agg.mkt && x.agg.mkt.up)}</span></summary>` +
+    Object.entries(x.items).filter(([k, v]) => v.length).map(([k, v]) => `<p class="note" style="margin:6px 0 2px"><b>${esc(TN[k])}</b></p><ul>${v.map(i => `<li><span>${esc(i.name)}${i.hi >= .2 ? ' 🔥' : ''}${i.lo <= -.15 ? ' 🧊' : ''}</span><span>최고 ${sg(i.hi)} · 최저 ${sg(i.lo)} · 종가 ${sg(i.cl)}</span></li>`).join('')}</ul>`).join('') +
+    `<p class="note">점수 방식: ${esc(x.ver)}${x.catch ? ` · 그날 급등 ${x.catch[1]}개 중 ${x.catch[0]}개 잡음` : ''}</p></details>`).join('');
+  box.innerHTML = h;
+}
+// ---------- 코인 정보 탭 (사용자 요청 12/23): coininfo.json (CoinGecko, 하루 한 번) ----------
+let CI = null, CIcat = '전체', CIsel = null;
+const krw = v => { if (v == null) return '-'; if (v >= 1e12) return (v / 1e12).toFixed(v >= 1e13 ? 0 : 1) + '조'; if (v >= 1e8) return Math.round(v / 1e8).toLocaleString() + '억'; return Math.round(v / 1e4).toLocaleString() + '만'; };
+const qty = v => v == null ? '-' : v >= 1e8 ? (v / 1e8).toFixed(1) + '억 개' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString() + '만 개' : Math.round(v).toLocaleString() + '개';
+async function renderInfo() {
+  if (!CI) { try { const r = await fetch('coininfo.json?v=' + (snap || '').replace(/\D/g, ''), { cache: 'no-store' }); if (r.ok) CI = await r.json(); } catch (e) {} }
+  if (!CI || !CI.coins) { $('ciNote').textContent = '코인 정보는 하루 한 번 받아 와요. 첫 정보가 아직 안 왔어요. 다음 갱신 때 나와요.'; return; }
+  const C = CI.coins, ms = Object.keys(markets).filter(m => C[m]);
+  const cats = ['전체'].concat(CI.cats.filter(c => ms.some(m => C[m].cat === c)));
+  $('ciNote').innerHTML = `업비트 원화 마켓 코인 ${ms.length}개 · 시가총액·분류는 CoinGecko 기준 (${esc(CI.at)} 받음, 하루 한 번) · 가격 변화와 거래대금은 업비트 실시간 · 줄을 누르면 자세히`;
+  $('ciChips').innerHTML = cats.map(c => `<button class="chip${c === CIcat ? ' on' : ''}" data-cicat="${esc(c)}">${esc(c)} <small>${c === '전체' ? ms.length : ms.filter(m => C[m].cat === c).length}</small></button>`).join('');
+  const show = CIcat === '전체' ? cats.slice(1) : [CIcat];
+  const pc1 = v => v == null ? '-' : (v > 0 ? '+' : '') + (+v).toFixed(1) + '%', cl = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  $('ciBox').innerHTML = show.map(cat => { const L = ms.filter(m => C[m].cat === cat).sort((a, b) => (C[a].rank || 1e9) - (C[b].rank || 1e9));
+    return `<h3 class="ci-h">${esc(cat)} <small>${L.length}개</small></h3><table class="sg-t ci-t"><thead><tr><th style="width:36%">코인</th><th>시총 (순위)</th><th>오늘</th><th>7일</th></tr></thead><tbody>` +
+      L.map(m => { const c = C[m], t = tick[m] || {}; const open = CIsel === m;
+        return `<tr class="ci-r${open ? ' on' : ''}" data-ci="${m}"><td><b>${esc(markets[m].name)}</b>${coinBadge ? coinBadge(m) : ''}<br><small>${esc(m.slice(4))}</small></td><td>${krw(c.mcap)}<br><small>${c.rank ? c.rank + '위' : '-'}</small></td><td class="${cl(t.signed_change_rate)}">${t.signed_change_rate != null ? pc1(t.signed_change_rate * 100) : '-'}</td><td class="${cl(c.c7)}">${pc1(c.c7)}</td></tr>` +
+          (open ? `<tr class="ci-d"><td colspan="4"><div class="ci-g"><div><b>${krw(c.mcap)}</b><span>시가총액 (전 세계 ${c.rank || '-'}위)</span></div><div><b>${krw(c.fdv)}</b><span>다 풀렸을 때 시총${c.fdv && c.mcap ? ` (지금의 ${(c.fdv / c.mcap).toFixed(1)}배)` : ''}</span></div>
+            <div><b>${c.circ && c.total ? Math.round(c.circ / c.total * 100) + '%' : '-'}</b><span>풀린 비율 (유통 ${qty(c.circ)} / 전체 ${qty(c.total)})</span></div><div><b>${krw(t.acc_trade_price_24h)}</b><span>업비트 24시간 거래대금 · 전 세계 ${krw(c.vol)}</span></div>
+            <div><b class="${cl(c.athChg)}">${pc1(c.athChg)}</b><span>역대 최고가 대비 (${esc(c.athDate || '-')} ${c.ath ? Math.round(c.ath).toLocaleString() + '원' : ''})</span></div><div><b class="${cl(c.c30)}">${pc1(c.c30)}</b><span>30일 가격 변화</span></div></div>
+            <p class="note">분류: ${esc((c.tags || []).join(' · ') || '기타')}${c.fdv && c.mcap && c.fdv / c.mcap >= 2 ? ' · <b>아직 안 풀린 물량이 많아요</b> (풀릴 때 가격이 눌릴 수 있어요)' : ''}</p>
+            <button class="chip" onclick="openCoin('${m}')">차트 보기</button></td></tr>` : ''); }).join('') + '</tbody></table>'; }).join('');
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cicat]'); if (c) { CIcat = c.dataset.cicat; CIsel = null; renderInfo(); return; }
+  const r = e.target.closest('tr[data-ci]'); if (r) { CIsel = CIsel === r.dataset.ci ? null : r.dataset.ci; renderInfo(); }
+});
+
+// ---------- 새로고침 ----------
+let snap = false, LIVEOK = null;
+const PAGE_VER = '79ceea10';
+// 분석 결과는 매시간 계산된 data.json, 현재 시세(가격·24시간 거래대금·오늘 캔들)는 업비트에서 10초마다 바로 받기
+async function liveRefreshTick() {
+  try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 5000);
+    const r = await fetch('https://api.upbit.com/v1/ticker/all?quote_currencies=KRW', { cache: 'no-store', signal: ac.signal }); clearTimeout(to);
+    if (!r.ok) return false;
+    for (const x of await r.json()) {
+      const t = tick[x.market]; if (!t) continue;
+      t.trade_price = x.trade_price; t.acc_trade_price_24h = x.acc_trade_price_24h; t.signed_change_rate = x.signed_change_rate;
+      // 오늘 일봉 갱신. 아침 9시에 날이 바뀌면 어제 일봉을 확정 기록으로 옮기고 새 일봉을 시작 (12/25 고침: 전엔 새로고침 전까지 어제 일봉에 멈춰 있었음)
+      const td = x.trade_date.slice(0, 4) + '-' + x.trade_date.slice(4, 6) + '-' + x.trade_date.slice(6, 8), lv = LIVE[x.market];
+      if (lv && lv[0] < td) { const cs = cand[x.market] || (cand[x.market] = []); if (!cs.length || cs[cs.length - 1][0] < lv[0]) cs.push(lv.slice(0, 6)); }
+      if (!lv || lv[0] <= td) LIVE[x.market] = [td, x.acc_trade_price, x.trade_price, x.opening_price, x.high_price, x.low_price];
+    }
+    LIVEOK = new Date(); return true;
+  } catch { return false; }
+}
+const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+function snapStatus() { setProg(1, `분석 ${snap} 기준 · ${LIVEOK ? `● 시세·거래대금 실시간 (${hhmm(LIVEOK)}, 10초마다)` : '매시간 자동 갱신'} · 업비트 원화 마켓 ${rows.length}개 코인`); }
+async function liveLoop() {
+  if (!document.hidden && await liveRefreshTick()) { build(); render(); snapStatus(); }
+}
+async function loadSnapshot() {
+  try {
+    const r = await fetch('data.json', { cache: 'no-store' }); if (!r.ok) return false;
+    const d = await r.json(); if (!d || !d.markets) return false;
+    // 휴대폰이 옛 화면을 기억하고 있으면 새 화면으로 (주소에 버전을 붙여 새로 받기)
+    if (d.ver && PAGE_VER !== d.ver && !location.search.includes(d.ver)) { location.replace(location.pathname + '?v=' + d.ver + location.hash); return false; }
+    markets = d.markets; tick = d.tick; cand = d.cand; LIVE = d.live || {}; snap = d.at; PREV = { r: d.prevRank || {}, at: d.prevAt }; AIW = d.aiw || null; STG = d.strong || null; PERF = d.perf || null; TEND = d.tend || null; BIGP = d.bigPicks || []; BIGL = d.bigList || []; PK = { picks: d.picks || [], info: d.pinfo, learn: d.learn, record: d.record || [], sim: d.sim }; HR = d.hr || {}; SG = d.surge || null; return true;
+  } catch { return false; }
+}
+// 페이지를 열어 둔 채로 있어도 매시간 새 분석(data.json)을 자동으로 받기 (12/25)
+let snapChk = Date.now();
+async function autoSnap() {
+  if (document.hidden || Date.now() - snapChk < 240000) return; snapChk = Date.now();
+  try { const r = await fetch('data.json', { cache: 'no-store' }); if (!r.ok) return; const d = await r.json();
+    if (!d || d.at === snap) return;
+    if (await loadSnapshot()) { for (const k in HCD) delete HCD[k]; for (const k in HC) delete HC[k]; await liveRefreshTick(); build(); render(); snapStatus(); }
+  } catch {}
+}
+async function refresh(full) {
+  if (snap) { location.reload(); return; }
+  if (busy) return; busy = true; $('error').hidden = true; $('refresh').disabled = true;
+  try {
+    setProg(.02, '업비트 코인 목록 불러오는 중…');
+    if (full || !Object.keys(markets).length) await loadMarkets();
+    await loadTickers();
+    build(); render();
+    setProg(.05);
+    await loadCandles();
+    build(); render();
+    const d = new Date();
+    setProg(1, `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 기준 · 업비트 원화 마켓 ${rows.length}개 코인`);
+  } catch (e) {
+    $('error').hidden = false;
+    $('error').textContent = '업비트에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 새로고침해 주세요. (' + e.message + ')';
+    setProg(1, '불러오기 실패');
+  } finally { busy = false; $('refresh').disabled = false; }
+}
+function setAuto() {
+  clearInterval(timer); const n = +$('auto').value;
+  if (n) timer = setInterval(() => refresh(false), n * 60000);
+}
+
+// ---------- 이벤트 ----------
+if (prefs.q != null) { $('q').value = prefs.q; $('minv').value = prefs.minv; $('rmin').value = prefs.rmin; $('rmax').value = prefs.rmax; $('dir').value = prefs.dir; $('nowarn').checked = prefs.nowarn; sortK = prefs.sortK || 'ratio'; sortAsc = !!prefs.sortAsc; $('auto').value = prefs.auto || '0'; $('hz').value = prefs.hz || '1'; $('per').value = prefs.per || '200'; if (prefs.hmDays) { $('hmDays').value = prefs.hmDays; $('hmSort').value = prefs.hmSort; if (!$('hmSort').value) $('hmSort').value = 'v24'; } }
+for (const id of ['q', 'minv', 'rmin', 'rmax', 'dir', 'nowarn']) $(id).addEventListener('input', () => { shown = 100; savePrefs(); renderTable(); });
+for (const id of ['hmDays', 'hmSort', 'hq', 'hw']) $(id).addEventListener('input', () => { hmShown = 50; savePrefs(); renderHeat(); });
+$('pickMore').addEventListener('click', () => { pkShown += 15; renderPicks(); });
+$('dRules').addEventListener('toggle', () => { if ($('dRules').open) renderRules(); });
+$('hmMore').addEventListener('click', () => { hmShown += 50; renderHeat(); });
+for (const id of ['hz', 'per']) $(id).addEventListener('input', () => { savePrefs(); renderRules(); });
+$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = PRESETS[b.dataset.p];
+  $('rmin').value = p.rmin; $('rmax').value = p.rmax; $('dir').value = p.dir; if (b.dataset.p === 'all') $('q').value = '';
+  sortK = 'ratio'; sortAsc = false; shown = 100; savePrefs(); renderTable(); });
+document.querySelector('#tbl thead').addEventListener('click', e => { const th = e.target.closest('th[data-k]'); if (!th) return;
+  if (sortK === th.dataset.k) sortAsc = !sortAsc; else { sortK = th.dataset.k; sortAsc = th.dataset.k === 'name'; }
+  savePrefs(); renderTable(); });
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go) { openCoin(go.dataset.go); return; }
+  const nf = e.target.closest('#newsF button'); if (nf) { newsF = nf.dataset.f; renderNews(); return; }
+  const hc = e.target.closest('th[data-col]'); if (hc) { selCol = hc.dataset.col; hmShown = 50; savePrefs(); renderHeat(); return; }
+  const s = e.target.closest('[data-star]'); if (s) { e.stopPropagation(); toggleWatch(s.dataset.star); return; }
+  const r = e.target.closest('tr[data-m], .bar[data-m], .fl[data-m], .hr[data-m], .pk[data-m], .aw[data-m]'); if (r && !e.target.closest('dialog')) openCoin(r.dataset.m);
+});
+$('more').addEventListener('click', () => { shown += 100; renderTable(); });
+$('refresh').addEventListener('click', () => refresh(true));
+$('auto').addEventListener('input', () => { savePrefs(); setAuto(); });
+$('dClose').addEventListener('click', () => $('dlg').close());
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+$('dlg').addEventListener('close', () => { openM = null; if (lc) { lc.remove(); lc = null; } });
+$('dStar').addEventListener('click', () => openM && toggleWatch(openM));
+$('wSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#wSeg button').forEach(x => x.classList.toggle('on', x === b)); $('wUser').hidden = b.dataset.w !== 'user'; $('wAi').hidden = b.dataset.w !== 'ai'; });
+$('dPer').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; chPer = b.dataset.p; document.querySelectorAll('#dPer button').forEach(x => x.classList.toggle('on', x === b)); drawChart(); });
+$('dMemo').addEventListener('input', () => { if (openM && watch[openM]) { watch[openM].memo = $('dMemo').value; store.set('ub_watch', watch); renderWatch(); } });
+$('csv').addEventListener('click', () => {
+  const head = ['코인', '심볼', '현재가', '24시간거래대금', '7일평균거래대금', '거래량배수', '어제거래량증감', '24시간가격', '7일가격', '과거다음날상승비율', '유의종목'];
+  const f = v => v == null ? '' : v;
+  const lines = [head.join(',')].concat(filtered().map(r => [r.name, r.sym, r.price, Math.round(r.v24), r.avg7 ? Math.round(r.avg7) : '', r.ratio?.toFixed(2), r.yday?.toFixed(4), r.chg24.toFixed(4), r.chg7?.toFixed(4), r.hist?.toFixed(3), r.warn ? 'Y' : ''].map(x => `"${String(f(x)).replace(/"/g, '""')}"`).join(',')));
+  const a = document.createElement('a'); const d = new Date();
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' }));
+  a.download = `업비트_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+addEventListener('hashchange', route);
+addEventListener('claude:export', e => e.detail?.setRows?.('#tbl', filtered().map(r => ({ 코인: r.name, 심볼: r.sym, 현재가: r.price, '거래량 배수': r.ratio?.toFixed(1) ?? '', '24시간 가격': (r.chg24 * 100).toFixed(1) + '%' }))));
+savePrefs(); route();
+loadNews().then(() => { if (rows.length) render(); if (!$('v-news').hidden) renderNews(); });
+loadFutures().then(() => { if (!$('v-futures').hidden) renderFutures(); renderMood(); });
+loadSnapshot().then(ok => {
+  if (!ok) { setAuto(); refresh(true); return; }
+  build(); render(); snapStatus();
+  liveLoop(); setInterval(liveLoop, 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { liveLoop(); autoSnap(); } });
+  setInterval(autoSnap, 300000);
+  $('auto').hidden = true; $('csv').hidden = true; $('refresh').textContent = '새 데이터 보기';
+});
+}
+</script>
+</body>
+</html>

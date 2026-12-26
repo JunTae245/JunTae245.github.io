@@ -1,0 +1,50 @@
+name: 장중 급등 신호 빠른 확인
+
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 3-23 * * *"   # 10분마다, 한국 시간 낮 12시~다음 날 아침 8시 59분만 (9~12시엔 안 돌아서 다른 작업이 대기 중에 취소되지 않음)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: update          # 매시간 전체 분석과 겹치지 않게 같은 줄에 섬
+  cancel-in-progress: false
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 낮 12시~다음 날 아침 8시 30분만 (한국 시간)
+        id: hr
+        run: |
+          H=$(TZ=Asia/Seoul date +%H%M)
+          if [ "$H" -ge 1200 ] || [ "$H" -le 830 ]; then echo "go=1" >> $GITHUB_OUTPUT; fi
+      - uses: actions/setup-python@v5
+        if: steps.hr.outputs.go == '1'
+        with:
+          python-version: "3.12"
+      - name: 라이브러리
+        if: steps.hr.outputs.go == '1'
+        run: pip install -q pandas numpy scikit-learn==1.10.0
+      - name: 장중 신호 확인
+        if: steps.hr.outputs.go == '1'
+        run: python site/quick.py
+      - name: 알림 (GitHub 이슈 → 메일·앱 알림)
+        if: steps.hr.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 site/alert_issue.py
+      - name: 새 신호가 있을 때만 올리기
+        if: steps.hr.outputs.go == '1'
+        run: |
+          [ -f .quick_new ] || { echo "새 신호 없음"; exit 0; }
+          rm .quick_new
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json site/intra.json
+          git commit -qm "장중 신호 $(TZ=Asia/Seoul date '+%m/%d %H:%M')"
+          for i in 1 2 3; do git push -q origin HEAD:main && break; git pull -q --rebase origin main; done
