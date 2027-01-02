@@ -1,0 +1,24 @@
+name: 알림 시험 (빠름)
+on:
+  workflow_dispatch:
+    inputs:
+      msg:
+        description: 보낼 내용
+        default: "시험 알림이에요. 이 알림이 보이면 연결 완료! 급등 신호가 나오면 이렇게 알려 드려요."
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ntfy 로 보내기
+        env:
+          MSG: ${{ github.event.inputs.msg }}
+        run: |
+          TOPIC=$(cat site/ntfy_topic.txt)
+          curl -sS -H "Title: 업비트 사이트 알림 시험" -H "Tags: bell" -H "Priority: 5" -H "Click: https://juntae245.github.io" -d "$MSG" "https://ntfy.sh/$TOPIC"
+      - name: 서버에 남은 최근 알림 확인
+        run: |
+          TOPIC=$(cat site/ntfy_topic.txt)
+          curl -sS "https://ntfy.sh/$TOPIC/json?poll=1&since=12h" | python3 -c "import sys,json;[print(m.get('time'),'우선순위',m.get('priority',3),m.get('title'),'|',m.get('message','')[:40]) for m in map(json.loads,sys.stdin) if m.get('event')=='message']"

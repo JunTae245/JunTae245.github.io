@@ -1,0 +1,56 @@
+name: 매시간 데이터 갱신
+
+on:
+  schedule:
+    - cron: "8 * * * *"      # 매시간 8분 (UTC 기준이지만 매시간이라 상관없음)
+    - cron: "33 23 * * *"    # 한국 시간 매일 오전 8시 33분 → 8시 50분쯤 '급등 가능성 매우 강한 코인' 올라감
+  workflow_dispatch:          # Actions 탭에서 "Run workflow" 로 바로 실행
+    inputs:
+      test_ntfy:
+        description: "ntfy 시험 알림 보내기 (1)"
+        default: ""
+  push:
+    branches: [main]
+    paths: ["site/**.py", "site/upbit-volume.html", ".github/workflows/update.yml"]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 오를 확률 모델용 라이브러리
+        run: pip install -q pandas numpy scikit-learn==1.10.0
+      - name: 업비트 데이터 받고 분석
+        run: python site/build_site.py
+        env:
+          NTFY_TEST: ${{ github.event.inputs.test_ntfy }}
+      - name: 알림 (GitHub 이슈 → 메일·앱 알림)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 site/alert_issue.py
+      - name: 사이트 올리기 (기록 포함, 기록이 쌓이지 않게 커밋 하나로 교체)
+        run: |
+          git fetch -q --depth 1 origin main
+          if ! git diff --quiet HEAD FETCH_HEAD -- site/*.py site/upbit-volume.html .github; then
+            echo "실행 중에 새 코드가 올라와서 이번 결과는 올리지 않음 (다음 실행이 새 코드로 올림)"; exit 0
+          fi
+          cp -r site/publish/. .
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan pub
+          git add -A
+          git commit -qm "사이트 갱신 $(TZ=Asia/Seoul date '+%m/%d %H:%M')"
+          git push -f origin pub:main

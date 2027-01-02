@@ -1,0 +1,33 @@
+name: 매달 모델 다시 배우기
+
+on:
+  schedule:
+    - cron: "37 1 2 * *"     # 한국 시간 매달 2일 오전 10시 37분 (빠른 확인이 안 도는 시간: 같은 줄에서 대기 중 취소 안 되게)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update          # 매시간 갱신과 겹치지 않게
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas numpy scikit-learn==1.10.0
+      - name: 전체 일봉 받고 두 모델 다시 배우기 (시험 통과할 때만 교체)
+        run: python site/retrain.py
+      - name: 올리기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/upmodel.pkl site/upmodel20.pkl site/retrain_log.json
+          git commit -qm "모델 다시 배움 $(TZ=Asia/Seoul date '+%m/%d')" || exit 0
+          for i in 1 2 3; do git push -q origin HEAD:main && break; git pull -q --rebase origin main; done
